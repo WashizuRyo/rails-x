@@ -4,6 +4,27 @@
   <% if user_signed_in? %>
     <p>ログイン中: <%= current_user.email %></p>
     <%= button_to "ログアウト", destroy_user_session_path, method: :delete %>
+
+    <%= form_with model: @post do |form| %>
+      <% body_errors = @post.errors[:body] %>
+      <%= form.label :body, "本文" %>
+      <p id="post-body-hint">最大<%= Post::MAX_BODY_LENGTH %>文字</p>
+      <%= form.text_area :body, rows: 4, aria: {
+        describedby: body_errors.present? ? "post-body-hint post-body-errors" : "post-body-hint",
+        invalid: body_errors.present?
+      } %>
+      <% if body_errors.present? %>
+        <p id="post-body-errors" role="alert"><%= body_errors.join(" ") %></p>
+      <% end %>
+      <%= form.submit "ポストする" %>
+    <% end %>
+
+    <% if @latest_post %>
+      <section aria-labelledby="latest-post-heading">
+        <h2 id="latest-post-heading">最新のポスト</h2>
+        <p class="post-body"><%= @latest_post.body %></p>
+      </section>
+    <% end %>
   <% else %>
     <p>X クローンへようこそ。</p>
     <nav aria-label="アカウント">
