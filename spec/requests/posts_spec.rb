@@ -48,7 +48,8 @@ RSpec.describe "Posts", type: :request do
       expect(page.at_css(".post-body script")).to be_nil
 
       expect { get root_path }.not_to change { user.posts.count }
-      expect(page.at_css(".post-body").text).to eq(body)
+      reloaded_page = Nokogiri::HTML5(response.body)
+      expect(reloaded_page.at_css(".post-body").text).to eq(body)
     end
 
     it "shows only the current user's latest saved post" do
