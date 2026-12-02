@@ -8,3 +8,8 @@
  *
  * Consider organizing styles into separate files for maintainability.
  */
+
+.post-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
