@@ -8,7 +8,8 @@ on:
 jobs:
   lint_test:
     name: Lint and test
-    runs-on: ubuntu-latest
+    # Ruby 3.4.1 has a prebuilt binary for Ubuntu 24.04.
+    runs-on: ubuntu-24.04
     env:
       RUBOCOP_CACHE_ROOT: tmp/rubocop
     services:
