@@ -47,7 +47,7 @@ GitHubを操作する環境では、GitHub CLI（`gh`）と対象リポジトリ
 
 1. `grilling` で要望や設計上の判断を対話で掘り下げ、認識を合わせます。
 2. `to-spec` で会話の内容を仕様にまとめ、テストで確認する範囲を人と確認してGitHub Issueを作成します。
-3. 人がIssueを指定して、実装・検証・PR作成を依頼します。
+3. 人が `implement-issue` に対象Issueを指定し、TDDでの実装、PR作成、CIとCodeRabbitへの対応を依頼します。
 4. 人がPRをレビューし、マージを判断します。
 
 依頼例は次のとおりです。
@@ -57,7 +57,7 @@ $grilling ホームから本文を投稿する機能の仕様を詰めたい。�
 
 $to-spec
 
-Issue #123 をTDDで実装し、PRを作成してください。
+$implement-issue #123
 ```
 
 `to-spec` は明示的に呼び出して使います。
