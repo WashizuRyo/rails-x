@@ -6,13 +6,7 @@
     <%= button_to "ログアウト", destroy_user_session_path, method: :delete %>
 
     <%= form_with model: @post do |form| %>
-      <% body_errors = @post.errors[:body] %>
-      <%= form.label :body, "本文" %>
-      <p id="post-body-hint">最大<%= Post::MAX_BODY_LENGTH %>文字</p>
-      <%= form.text_area :body, rows: 4 %>
-      <% if body_errors.present? %>
-        <p id="post-body-errors" role="alert"><%= body_errors.join(" ") %></p>
-      <% end %>
+      <%= render "posts/body_field", form: form %>
       <%= form.submit "ポストする" %>
     <% end %>
 
@@ -22,9 +16,15 @@
         <% @posts.each do |post| %>
           <article>
             <p class="post-body"><%= post.body %></p>
+            <% if post.edited? %>
+              <p>編集済み</p>
+            <% end %>
             <% if post.user_id == current_user.id %>
-              <%= button_to "削除", post_path(post), method: :delete,
-                    form: { data: { turbo_confirm: "このポストを削除しますか？" } } %>
+              <div class="post-actions">
+                <%= link_to "編集", edit_post_path(post) %>
+                <%= button_to "削除", post_path(post), method: :delete,
+                      form: { data: { turbo_confirm: "このポストを削除しますか？" } } %>
+              </div>
             <% end %>
           </article>
         <% end %>
