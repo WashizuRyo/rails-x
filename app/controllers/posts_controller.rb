@@ -7,7 +7,7 @@ class PostsController < ApplicationController
     if @post.save
       redirect_to root_path, notice: "ポストしました。", status: :see_other
     else
-      @latest_post = current_user.posts.newest_first.first
+      @posts = Post.newest_first
       render "home/index", status: :unprocessable_content
     end
   end
