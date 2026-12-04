@@ -20,6 +20,8 @@
       <section aria-labelledby="latest-post-heading">
         <h2 id="latest-post-heading">最新のポスト</h2>
         <p class="post-body"><%= @latest_post.body %></p>
+        <%= button_to "削除", post_path(@latest_post), method: :delete,
+              form: { data: { turbo_confirm: "このポストを削除しますか？" } } %>
       </section>
     <% end %>
   <% else %>
