@@ -1,0 +1,12 @@
+<main>
+  <h1>ユーザ #<%= @user.id %></h1>
+
+  <% if @posts.present? %>
+    <section aria-labelledby="posts-heading">
+      <h2 id="posts-heading">ポスト一覧</h2>
+      <%= render @posts, show_author: false, from: "profile" %>
+    </section>
+  <% else %>
+    <p>まだ投稿がありません</p>
+  <% end %>
+</main>
