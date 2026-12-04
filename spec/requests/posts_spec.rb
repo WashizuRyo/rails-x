@@ -5,10 +5,19 @@ RSpec.describe "投稿", type: :request do
   let(:other_user) { User.create!(email: "other@example.com", password: "password123") }
   let(:page) { Nokogiri::HTML5(response.body) }
 
-  it "未ログインではフォームを表示せず、投稿するとログイン画面へ移動する" do
-    get root_path
-    expect(page.at_css("textarea")).to be_nil
+  it "未ログインではログインとサインアップの案内を表示し、フォームやポストを表示しない" do
+    user.posts.create!(body: "ログインすると読める投稿")
 
+    get root_path
+
+    expect(page.at_css("textarea")).to be_nil
+    expect(page.at_css("section[aria-labelledby='timeline-heading']")).to be_nil
+    expect(page.at_css(".post-body")).to be_nil
+    expect(page.at_css("a[href='#{new_user_session_path}']").text).to eq("ログイン")
+    expect(page.at_css("a[href='#{new_user_registration_path}']").text).to eq("サインアップ")
+  end
+
+  it "未ログインで投稿するとログイン画面へ移動する" do
     expect {
       post "/posts", params: { post: { body: "未ログインの投稿" } }
     }.not_to change { user.posts.count }
@@ -53,14 +62,23 @@ RSpec.describe "投稿", type: :request do
       expect(reloaded_page.at_css(".post-body").text).to eq(body)
     end
 
-    it "ログイン中のユーザーの最新投稿1件だけを表示する" do
+    it "全ユーザーのポストを日時とIDの降順で、投稿者情報を含めずに表示する" do
+      same_time = 1.day.ago
+      other_user.posts.create!(body: "同時刻の別ユーザーの投稿", created_at: same_time)
+      user.posts.create!(body: "同時刻の自分の投稿", created_at: same_time)
+      other_user.posts.create!(body: "最新の投稿")
       user.posts.create!(body: "以前の投稿", created_at: 2.days.ago)
-      user.posts.create!(body: "自分の最新投稿", created_at: 1.day.ago)
-      other_user.posts.create!(body: "別ユーザーの投稿")
 
       get root_path
 
-      expect(page.css(".post-body").map(&:text)).to eq([ "自分の最新投稿" ])
+      timeline = page.at_css("section[aria-labelledby='timeline-heading']")
+      expect(timeline).to be_present
+      expect(page.at_css("form[action='#{posts_path}'] ~ section")).to eq(timeline)
+      expect(timeline.css(".post-body").map(&:text)).to eq([
+        "最新の投稿", "同時刻の自分の投稿", "同時刻の別ユーザーの投稿", "以前の投稿"
+      ])
+      expect(timeline.text).not_to include(user.email)
+      expect(timeline.text).not_to include(other_user.email)
     end
 
     { "空欄" => "", "空白・改行のみ" => " \n\t　" }.each do |kind, body|
@@ -87,8 +105,15 @@ RSpec.describe "投稿", type: :request do
       expect(response).to redirect_to(root_path)
     end
 
-    it "本文が281文字なら保存できない" do
+    it "本文が281文字なら入力とエラーを保持し、保存済みのポストをホームと同じ順序で表示する" do
       body = "あ" * 281
+      same_time = 1.day.ago
+      older_post = user.posts.create!(body: "以前の投稿", created_at: 2.days.ago)
+      own_post = user.posts.create!(body: "自分の投稿", created_at: same_time)
+      other_post = other_user.posts.create!(body: "別ユーザーの投稿", created_at: same_time)
+
+      get root_path
+      home_bodies = Nokogiri::HTML5(response.body).css(".post-body").map(&:text)
 
       expect {
         post "/posts", params: { post: { body: body } }
@@ -97,24 +122,27 @@ RSpec.describe "投稿", type: :request do
       expect(response).to have_http_status(422)
       expect(page.at_css("textarea").text).to eq(body)
       expect(page.at_css("#post-body-errors").text).to include("280文字以内")
+      expect(page.css(".post-body").map(&:text)).to eq([ other_post.body, own_post.body, older_post.body ])
+      expect(page.css(".post-body").map(&:text)).to eq(home_bodies)
     end
 
     describe "ポストの削除" do
       let!(:own_post) { user.posts.create!(body: "削除する投稿") }
 
-      it "最新の自分のポストを対象にした確認付きの削除フォームを表示する" do
-        user.posts.create!(body: "以前の投稿", created_at: 1.day.ago)
+      it "自分のポストすべてにだけ確認付きの削除フォームを表示する" do
+        older_post = user.posts.create!(body: "以前の投稿", created_at: 1.day.ago)
         other_user.posts.create!(body: "別ユーザーの投稿")
 
         get root_path
 
-        form = page.at_css('section[aria-labelledby="latest-post-heading"] form')
-        expect(form).to be_present
-        expect(form["action"]).to eq("/posts/#{own_post.id}")
-        expect(form["method"]).to eq("post")
-        expect(form.at_css('input[name="_method"]')["value"]).to eq("delete")
-        expect(form["data-turbo-confirm"]).to eq("このポストを削除しますか？")
-        expect(form.at_css('button[type="submit"]').text).to eq("削除")
+        forms = page.css('section[aria-labelledby="timeline-heading"] form')
+        expect(forms.map { |form| form["action"] }).to eq([ post_path(own_post), post_path(older_post) ])
+        forms.each do |form|
+          expect(form["method"]).to eq("post")
+          expect(form.at_css('input[name="_method"]')["value"]).to eq("delete")
+          expect(form["data-turbo-confirm"]).to eq("このポストを削除しますか？")
+          expect(form.at_css('button[type="submit"]').text).to eq("削除")
+        end
       end
 
       it "最新ポストを削除し、303でホームに戻って通知と次に新しいポストを表示する" do
@@ -130,27 +158,36 @@ RSpec.describe "投稿", type: :request do
         expect(response).to redirect_to(root_path)
         follow_redirect!
         expect(page.at_css('[role="status"]').text).to eq("ポストを削除しました。")
-        expect(page.css(".post-body").map(&:text)).to eq([ "次に新しい投稿" ])
+        expect(page.css(".post-body").map(&:text)).to eq([ "次に新しい投稿", "以前の投稿" ])
 
         get root_path
-        expect(Nokogiri::HTML5(response.body).css(".post-body").map(&:text)).to eq([ "次に新しい投稿" ])
+        expect(Nokogiri::HTML5(response.body).css(".post-body").map(&:text)).to eq([ "次に新しい投稿", "以前の投稿" ])
       end
 
-      it "最後の自分のポストを削除すると、ホームの最新ポスト欄が消える" do
+      it "最後の自分のポストを削除しても、他のユーザーのポストを表示する" do
         other_post = other_user.posts.create!(body: "別ユーザーの投稿")
 
         delete "/posts/#{own_post.id}"
 
         expect(response).to have_http_status(:see_other)
         follow_redirect!
-        expect(page.at_css("#latest-post-heading")).to be_nil
+        expect(page.css(".post-body").map(&:text)).to eq([ other_post.body ])
         expect(user.posts.reload).to be_empty
         expect(Post.exists?(other_post.id)).to be(true)
       end
 
+      it "最後のポストを削除すると、一覧が消えて投稿フォームが表示される" do
+        delete post_path(own_post)
+
+        expect(response).to have_http_status(:see_other)
+        follow_redirect!
+        expect(page.at_css("section[aria-labelledby='timeline-heading']")).to be_nil
+        expect(page.at_css("form[action='#{posts_path}'] textarea")).to be_present
+      end
+
       it "画面表示後に新しいポストが作成されても、表示時のIDのポストだけを削除する" do
         get root_path
-        action = page.at_css('section[aria-labelledby="latest-post-heading"] form')["action"]
+        action = page.at_css('section[aria-labelledby="timeline-heading"] form')["action"]
         newer_post = user.posts.create!(body: "別タブで作成した投稿", created_at: own_post.created_at + 1.second)
 
         post action, params: { _method: "delete" }
