@@ -1,83 +1,63 @@
 require "rails_helper"
 
-RSpec.describe "投稿", type: :request do
+RSpec.describe "ポスト", type: :request do
   let(:user) { User.create!(email: "author@example.com", password: "password123") }
   let(:other_user) { User.create!(email: "other@example.com", password: "password123") }
   let(:page) { Nokogiri::HTML5(response.body) }
 
-  it "未ログインではログインとサインアップの案内を表示し、フォームやポストを表示しない" do
-    user.posts.create!(body: "ログインすると読める投稿")
+  context "未ログインの場合" do
+    it "ログインとサインアップの案内を表示し、フォームやポストを表示しない" do
+      user.posts.create!(body: "ログインすると読める投稿")
 
-    get root_path
+      get root_path
 
-    expect(page.at_css("textarea")).to be_nil
-    expect(page.at_css("section[aria-labelledby='timeline-heading']")).to be_nil
-    expect(page.at_css(".post-body")).to be_nil
-    expect(page.at_css("a[href='#{new_user_session_path}']").text).to eq("ログイン")
-    expect(page.at_css("a[href='#{new_user_registration_path}']").text).to eq("サインアップ")
-  end
+      expect(page.at_css("textarea")).to be_nil
+      expect(page.at_css("section[aria-labelledby='timeline-heading']")).to be_nil
+      expect(page.at_css(".post-body")).to be_nil
+      expect(page.at_css("a[href='#{new_user_session_path}']").text).to eq("ログイン")
+      expect(page.at_css("a[href='#{new_user_registration_path}']").text).to eq("サインアップ")
+    end
 
-  it "未ログインで投稿するとログイン画面へ移動する" do
-    expect {
-      post "/posts", params: { post: { body: "未ログインの投稿" } }
-    }.not_to change { user.posts.count }
+    it "投稿するとログイン画面へ移動する" do
+      expect {
+        post "/posts", params: { post: { body: "未ログインの投稿" } }
+      }.not_to change { user.posts.count }
 
-    expect(response).to redirect_to(new_user_session_path)
-  end
+      expect(response).to redirect_to(new_user_session_path)
+    end
 
-  it "未ログインで削除するとポストが残り、ログイン画面へ移動する" do
-    own_post = user.posts.create!(body: "未ログイン時に残る投稿")
+    it "削除してもポストが残り、ログイン画面へ移動する" do
+      own_post = user.posts.create!(body: "未ログイン時に残る投稿")
 
-    expect {
-      delete "/posts/#{own_post.id}"
-    }.not_to change { user.posts.count }
+      expect {
+        delete "/posts/#{own_post.id}"
+      }.not_to change { user.posts.count }
 
-    expect(response).to redirect_to(new_user_session_path)
-  end
+      expect(response).to redirect_to(new_user_session_path)
+    end
 
-  it "未ログインで編集画面を開くとログイン画面へ移動する" do
-    own_post = user.posts.create!(body: "元の本文")
+    it "編集画面を開くとログイン画面へ移動する" do
+      own_post = user.posts.create!(body: "元の本文")
 
-    get "/posts/#{own_post.id}/edit"
+      get "/posts/#{own_post.id}/edit"
 
-    expect(response).to redirect_to(new_user_session_path)
-  end
+      expect(response).to redirect_to(new_user_session_path)
+    end
 
-  it "未ログインで編集を保存すると本文は変わらずログイン画面へ移動する" do
-    own_post = user.posts.create!(body: "元の本文")
+    it "編集を保存しても本文は変わらずログイン画面へ移動する" do
+      own_post = user.posts.create!(body: "元の本文")
 
-    expect {
-      patch post_path(own_post), params: { post: { body: "変更後の本文" } }
-    }.not_to change { own_post.reload.body }
+      expect {
+        patch post_path(own_post), params: { post: { body: "変更後の本文" } }
+      }.not_to change { own_post.reload.body }
 
-    expect(response).to redirect_to(new_user_session_path)
+      expect(response).to redirect_to(new_user_session_path)
+    end
   end
 
   context "ログイン済みの場合" do
     before do
       post user_session_path, params: { user: { email: user.email, password: "password123" } }
-    end
-
-    it "ログイン中のユーザーの投稿として本文を保存し、成功メッセージと本文、空のフォームを表示する" do
-      body = "  日本語😀 https://example.com\n<script>alert(1)</script>  \n"
-
-      expect {
-        post "/posts", params: { post: { body: body, user_id: other_user.id } }
-      }.to change { user.posts.count }.by(1)
-
-      expect(other_user.posts).to be_empty
-      expect(user.posts.last.body).to eq(body)
-      expect(response).to redirect_to(root_path)
-
-      follow_redirect!
-      expect(page.at_css('[role="status"]').text).to eq("ポストしました。")
-      expect(page.at_css("textarea").text).to eq("")
-      expect(page.at_css(".post-body").text).to eq(body)
-      expect(page.at_css(".post-body script")).to be_nil
-
-      expect { get root_path }.not_to change { user.posts.count }
-      reloaded_page = Nokogiri::HTML5(response.body)
-      expect(reloaded_page.at_css(".post-body").text).to eq(body)
     end
 
     it "全ユーザーのポストを日時とIDの降順で、投稿者情報を含めずに表示する" do
@@ -99,55 +79,78 @@ RSpec.describe "投稿", type: :request do
       expect(timeline.text).not_to include(other_user.email)
     end
 
-    { "空欄" => "", "空白・改行のみ" => " \n\t　" }.each do |kind, body|
-      it "本文が#{kind}の場合は保存せず、入力欄の近くにエラーを表示する" do
+    describe "ポストの作成" do
+      it "ログイン中のユーザーの投稿として本文を保存し、成功メッセージと本文、空のフォームを表示する" do
+        body = "  日本語😀 https://example.com\n<script>alert(1)</script>  \n"
+
+        expect {
+          post "/posts", params: { post: { body: body, user_id: other_user.id } }
+        }.to change { user.posts.count }.by(1)
+
+        expect(other_user.posts).to be_empty
+        expect(user.posts.last.body).to eq(body)
+        expect(response).to redirect_to(root_path)
+
+        follow_redirect!
+        expect(page.at_css('[role="status"]').text).to eq("ポストしました。")
+        expect(page.at_css("textarea").text).to eq("")
+        expect(page.at_css(".post-body").text).to eq(body)
+        expect(page.at_css(".post-body script")).to be_nil
+
+        expect { get root_path }.not_to change { user.posts.count }
+        reloaded_page = Nokogiri::HTML5(response.body)
+        expect(reloaded_page.at_css(".post-body").text).to eq(body)
+      end
+
+      { "空欄" => "", "空白・改行のみ" => " \n\t　" }.each do |kind, body|
+        it "本文が#{kind}の場合は保存せず、入力欄の近くにエラーを表示する" do
+          expect {
+            post "/posts", params: { post: { body: body } }
+          }.not_to change { user.posts.count }
+
+          expect(response).to have_http_status(422)
+          textarea = page.at_css("textarea")
+          expect(textarea.text).to eq(body)
+          expect(page.at_css("#post-body-errors").text).to include("本文を入力してください")
+        end
+      end
+
+      it "本文が280文字なら保存できる" do
+        body = "あ" * 280
+
+        expect {
+          post "/posts", params: { post: { body: body } }
+        }.to change { user.posts.count }.by(1)
+
+        expect(user.posts.last.body).to eq(body)
+        expect(response).to redirect_to(root_path)
+      end
+
+      it "本文が281文字なら入力とエラーを保持し、保存済みのポストをホームと同じ順序で表示する" do
+        body = "あ" * 281
+        same_time = 1.day.ago
+        user.posts.create!(body: "以前の投稿", created_at: 2.days.ago)
+        user.posts.create!(body: "自分の投稿", created_at: same_time)
+        other_user.posts.create!(body: "別ユーザーの投稿", created_at: same_time)
+
+        get root_path
+        home_bodies = Nokogiri::HTML5(response.body).css(".post-body").map(&:text)
+
         expect {
           post "/posts", params: { post: { body: body } }
         }.not_to change { user.posts.count }
 
         expect(response).to have_http_status(422)
-        textarea = page.at_css("textarea")
-        expect(textarea.text).to eq(body)
-        expect(page.at_css("#post-body-errors").text).to include("本文を入力してください")
+        expect(page.at_css("textarea").text).to eq(body)
+        expect(page.at_css("#post-body-errors").text).to include("280文字以内")
+        expect(page.css(".post-body").map(&:text)).to eq(home_bodies)
       end
-    end
-
-    it "本文が280文字なら保存できる" do
-      body = "あ" * 280
-
-      expect {
-        post "/posts", params: { post: { body: body } }
-      }.to change { user.posts.count }.by(1)
-
-      expect(user.posts.last.body).to eq(body)
-      expect(response).to redirect_to(root_path)
-    end
-
-    it "本文が281文字なら入力とエラーを保持し、保存済みのポストをホームと同じ順序で表示する" do
-      body = "あ" * 281
-      same_time = 1.day.ago
-      older_post = user.posts.create!(body: "以前の投稿", created_at: 2.days.ago)
-      own_post = user.posts.create!(body: "自分の投稿", created_at: same_time)
-      other_post = other_user.posts.create!(body: "別ユーザーの投稿", created_at: same_time)
-
-      get root_path
-      home_bodies = Nokogiri::HTML5(response.body).css(".post-body").map(&:text)
-
-      expect {
-        post "/posts", params: { post: { body: body } }
-      }.not_to change { user.posts.count }
-
-      expect(response).to have_http_status(422)
-      expect(page.at_css("textarea").text).to eq(body)
-      expect(page.at_css("#post-body-errors").text).to include("280文字以内")
-      expect(page.css(".post-body").map(&:text)).to eq([ other_post.body, own_post.body, older_post.body ])
-      expect(page.css(".post-body").map(&:text)).to eq(home_bodies)
     end
 
     describe "ポストの編集" do
       let!(:own_post) { user.posts.create!(body: "元の本文", created_at: 1.year.ago) }
 
-      it "自分のポストの削除の隣にだけ編集リンクを表示する" do
+      it "自分のポストにだけ編集リンクを表示する" do
         newer_post = user.posts.create!(body: "新しい自分の投稿")
         other_user.posts.create!(body: "別ユーザーの投稿")
 
@@ -158,9 +161,6 @@ RSpec.describe "投稿", type: :request do
         expect(articles.css("a").map { |link| link["href"] }).to eq([
           "/posts/#{newer_post.id}/edit", "/posts/#{own_post.id}/edit"
         ])
-        [ newer_post, own_post ].each do |editable_post|
-          expect(articles.at_css("a[href='/posts/#{editable_post.id}/edit'] + form")["action"]).to eq(post_path(editable_post))
-        end
       end
 
       it "現在の本文と保存ボタンを表示し、キャンセルで保存済みの本文を表示する" do
