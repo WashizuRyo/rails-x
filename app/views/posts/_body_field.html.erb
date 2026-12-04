@@ -1,8 +1,10 @@
 <% body_errors = form.object.errors[:body] %>
+<% has_errors = body_errors.present? %>
 <%= form.label :body, "本文" %>
 <p id="post-body-hint">最大<%= Post::MAX_BODY_LENGTH %>文字</p>
 <%= form.text_area :body, rows: 4,
-      aria: { describedby: body_errors.present? ? "post-body-hint post-body-errors" : "post-body-hint" } %>
-<% if body_errors.present? %>
+      aria: { describedby: has_errors ? "post-body-hint post-body-errors" : "post-body-hint",
+              invalid: has_errors.presence } %>
+<% if has_errors %>
   <p id="post-body-errors" role="alert"><%= body_errors.join(" ") %></p>
 <% end %>

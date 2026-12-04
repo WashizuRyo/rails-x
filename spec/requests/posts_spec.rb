@@ -170,6 +170,7 @@ RSpec.describe "投稿", type: :request do
         form = page.at_css("form[action='#{post_path(own_post)}']")
         expect(form.at_css('input[name="_method"]')["value"]).to eq("patch")
         expect(form.at_css("textarea").text).to eq(own_post.body)
+        expect(form.at_css("textarea")["aria-invalid"]).to be_nil
         expect(form.at_css('input[type="submit"]')["value"]).to eq("保存")
         cancel = page.at_css("a[href='#{root_path}']")
         expect(cancel.text).to eq("キャンセル")
@@ -253,6 +254,7 @@ RSpec.describe "投稿", type: :request do
           expect(response).to have_http_status(422)
           form = page.at_css("form[action='#{post_path(own_post)}']")
           expect(form.at_css("textarea").text).to eq(body)
+          expect(form.at_css("textarea")["aria-invalid"]).to eq("true")
           expect(form.at_css("#post-body-errors").text).to include(error)
         end
       end
