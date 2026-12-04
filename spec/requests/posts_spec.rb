@@ -35,6 +35,24 @@ RSpec.describe "投稿", type: :request do
     expect(response).to redirect_to(new_user_session_path)
   end
 
+  it "未ログインで編集画面を開くとログイン画面へ移動する" do
+    own_post = user.posts.create!(body: "元の本文")
+
+    get "/posts/#{own_post.id}/edit"
+
+    expect(response).to redirect_to(new_user_session_path)
+  end
+
+  it "未ログインで編集を保存すると本文は変わらずログイン画面へ移動する" do
+    own_post = user.posts.create!(body: "元の本文")
+
+    expect {
+      patch post_path(own_post), params: { post: { body: "変更後の本文" } }
+    }.not_to change { own_post.reload.body }
+
+    expect(response).to redirect_to(new_user_session_path)
+  end
+
   context "ログイン済みの場合" do
     before do
       post user_session_path, params: { user: { email: user.email, password: "password123" } }
@@ -124,6 +142,151 @@ RSpec.describe "投稿", type: :request do
       expect(page.at_css("#post-body-errors").text).to include("280文字以内")
       expect(page.css(".post-body").map(&:text)).to eq([ other_post.body, own_post.body, older_post.body ])
       expect(page.css(".post-body").map(&:text)).to eq(home_bodies)
+    end
+
+    describe "ポストの編集" do
+      let!(:own_post) { user.posts.create!(body: "元の本文", created_at: 1.year.ago) }
+
+      it "自分のポストの削除の隣にだけ編集リンクを表示する" do
+        newer_post = user.posts.create!(body: "新しい自分の投稿")
+        other_user.posts.create!(body: "別ユーザーの投稿")
+
+        get root_path
+
+        articles = page.css("section[aria-labelledby='timeline-heading'] article")
+        expect(articles.css("a").map(&:text)).to eq([ "編集", "編集" ])
+        expect(articles.css("a").map { |link| link["href"] }).to eq([
+          "/posts/#{newer_post.id}/edit", "/posts/#{own_post.id}/edit"
+        ])
+        [ newer_post, own_post ].each do |editable_post|
+          expect(articles.at_css("a[href='/posts/#{editable_post.id}/edit'] + form")["action"]).to eq(post_path(editable_post))
+        end
+      end
+
+      it "現在の本文と保存ボタンを表示し、キャンセルで保存済みの本文を表示する" do
+        get "/posts/#{own_post.id}/edit"
+
+        expect(response).to have_http_status(:ok)
+        form = page.at_css("form[action='#{post_path(own_post)}']")
+        expect(form.at_css('input[name="_method"]')["value"]).to eq("patch")
+        expect(form.at_css("textarea").text).to eq(own_post.body)
+        expect(form.at_css('input[type="submit"]')["value"]).to eq("保存")
+        cancel = page.at_css("a[href='#{root_path}']")
+        expect(cancel.text).to eq("キャンセル")
+
+        get cancel["href"]
+
+        expect(Nokogiri::HTML5(response.body).at_css(".post-body").text).to eq("元の本文")
+      end
+
+      it "過去のポストを280文字の本文で保存し、303でホームに戻って通知と本文を表示する" do
+        body = "あ" * 280
+
+        expect {
+          patch post_path(own_post), params: { post: { body: body, user_id: other_user.id, created_at: Time.current } }
+        }.not_to change { [ own_post.reload.user_id, own_post.created_at, Post.count ] }
+
+        expect(response).to have_http_status(:see_other)
+        expect(response).to redirect_to(root_path)
+        expect(own_post.body).to eq(body)
+        follow_redirect!
+        expect(page.at_css('[role="status"]').text).to eq("投稿を編集しました")
+        expect(page.at_css(".post-body").text).to eq(body)
+      end
+
+      it "同じポストを開いた複数のタブで、最後に保存した本文を反映する" do
+        actions = Array.new(2) do
+          get edit_post_path(own_post)
+          form = Nokogiri::HTML5(response.body).at_css("form[action='#{post_path(own_post)}']")
+          expect(form.at_css("textarea").text).to eq("元の本文")
+          form["action"]
+        end
+
+        post actions.first, params: { _method: "patch", post: { body: "最初のタブでの変更" } }
+        expect(response).to have_http_status(:see_other)
+        expect(own_post.reload.body).to eq("最初のタブでの変更")
+
+        post actions.last, params: { _method: "patch", post: { body: "元の本文" } }
+        expect(response).to have_http_status(:see_other)
+        expect(own_post.reload.body).to eq("元の本文")
+        follow_redirect!
+        expect(page.at_css(".post-body").text).to eq("元の本文")
+        expect(page.at_css("article").text).to include("編集済み")
+      end
+
+      it "未編集のポストを同じ本文で保存しても編集済みと表示しない" do
+        patch post_path(own_post), params: { post: { body: own_post.body } }
+
+        expect(response).to have_http_status(:see_other)
+        follow_redirect!
+        expect(page.at_css("article").text).not_to include("編集済み")
+      end
+
+      it "他のユーザーにも編集済みと表示し、投稿日時とIDによる表示順を維持する" do
+        other_user.posts.create!(body: "同時刻でIDが大きい投稿", created_at: own_post.created_at)
+        other_user.posts.create!(body: "最新の投稿")
+        user.posts.create!(body: "より古い投稿", created_at: own_post.created_at - 1.day)
+        get root_path
+        original_order = Nokogiri::HTML5(response.body).css(".post-body").map(&:text)
+
+        patch post_path(own_post), params: { post: { body: "編集後の本文" } }
+        expect(response).to have_http_status(:see_other)
+        delete destroy_user_session_path
+        post user_session_path, params: { user: { email: other_user.email, password: "password123" } }
+        get root_path
+
+        expect(page.css(".post-body").map(&:text)).to eq(original_order.map { |body| body == "元の本文" ? "編集後の本文" : body })
+        edited_articles = page.css("article").select { |article| article.text.include?("編集済み") }
+        expect(edited_articles.map { |article| article.at_css(".post-body").text }).to eq([ "編集後の本文" ])
+      end
+
+      [
+        [ "空欄", "", "本文を入力してください" ],
+        [ "空白・改行のみ", " \n\t　", "本文を入力してください" ],
+        [ "281文字", "あ" * 281, "280文字以内" ]
+      ].each do |kind, body, error|
+        it "本文が#{kind}の保存を拒否し、編集画面に入力とエラーを表示する" do
+          expect {
+            patch post_path(own_post), params: { post: { body: body } }
+          }.not_to change { own_post.reload.body }
+
+          expect(response).to have_http_status(422)
+          form = page.at_css("form[action='#{post_path(own_post)}']")
+          expect(form.at_css("textarea").text).to eq(body)
+          expect(form.at_css("#post-body-errors").text).to include(error)
+        end
+      end
+
+      it "他人のポストの編集画面と保存には404を返し、本文を残す" do
+        other_post = other_user.posts.create!(body: "別ユーザーの投稿")
+
+        get edit_post_path(other_post)
+        expect(response).to have_http_status(:not_found)
+
+        expect {
+          patch post_path(other_post), params: { post: { body: "変更後の本文" } }
+        }.not_to change { other_post.reload.body }
+        expect(response).to have_http_status(:not_found)
+      end
+
+      it "編集画面を開いた後に削除されたポストの編集画面と保存には404を返す" do
+        get edit_post_path(own_post)
+        expect(response).to have_http_status(:ok)
+        delete post_path(own_post)
+
+        get edit_post_path(own_post)
+        expect(response).to have_http_status(:not_found)
+        patch post_path(own_post), params: { post: { body: "変更後の本文" } }
+        expect(response).to have_http_status(:not_found)
+        expect(Post.exists?(own_post.id)).to be(false)
+      end
+
+      it "存在しないポストの編集画面と保存には404を返す" do
+        get edit_post_path(0)
+        expect(response).to have_http_status(:not_found)
+        patch post_path(0), params: { post: { body: "変更後の本文" } }
+        expect(response).to have_http_status(:not_found)
+      end
     end
 
     describe "ポストの削除" do
