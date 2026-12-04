@@ -1,0 +1,21 @@
+<nav aria-label="ポスト一覧のページ送り">
+  <% if timeline.current_page > 1 %>
+    <%= link_to "前へ", root_path(page: timeline.current_page - 1), rel: "prev" %>
+  <% end %>
+
+  <% page_numbers = timeline.page_numbers %>
+  <% page_numbers.each_with_index do |number, index| %>
+    <% if index.positive? && number > page_numbers[index - 1] + 1 %>
+      <span aria-hidden="true">…</span>
+    <% end %>
+    <% if number == timeline.current_page %>
+      <span aria-current="page"><%= number %></span>
+    <% else %>
+      <%= link_to number, root_path(page: number) %>
+    <% end %>
+  <% end %>
+
+  <% if timeline.current_page < timeline.last_page %>
+    <%= link_to "次へ", root_path(page: timeline.current_page + 1), rel: "next" %>
+  <% end %>
+</nav>

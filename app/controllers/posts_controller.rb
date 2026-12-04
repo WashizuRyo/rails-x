@@ -7,7 +7,7 @@ class PostsController < ApplicationController
     if @post.save
       redirect_to root_path, notice: "ポストしました。", status: :see_other
     else
-      @posts = Post.newest_first
+      @timeline = HomeTimeline.new(params[:page])
       render "home/index", status: :unprocessable_content
     end
   end
