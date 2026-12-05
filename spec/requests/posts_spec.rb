@@ -60,7 +60,7 @@ RSpec.describe "ポスト", type: :request do
       post user_session_path, params: { user: { email: user.email, password: "password123" } }
     end
 
-    it "全ユーザーのポストを日時とIDの降順で、投稿者情報を含めずに表示する" do
+    it "全ユーザーのポストを日時とIDの降順で、投稿者の個別ページへのリンク付きで表示する" do
       same_time = 1.day.ago
       other_user.posts.create!(body: "同時刻の別ユーザーの投稿", created_at: same_time)
       user.posts.create!(body: "同時刻の自分の投稿", created_at: same_time)
@@ -77,6 +77,20 @@ RSpec.describe "ポスト", type: :request do
       ])
       expect(timeline.text).not_to include(user.email)
       expect(timeline.text).not_to include(other_user.email)
+      expect(timeline.css("article").map { |article| article.at_css("a[href^='/users/']")&.[]("href") }).to eq([
+        "/users/#{other_user.id}", "/users/#{user.id}", "/users/#{other_user.id}", "/users/#{user.id}"
+      ])
+      expect(timeline.css("a[href^='/users/']").map(&:text)).to eq([
+        "ユーザ ##{other_user.id}", "ユーザ ##{user.id}", "ユーザ ##{other_user.id}", "ユーザ ##{user.id}"
+      ])
+    end
+
+    it "ポストが0件でもログイン表示の横に自分のページへのリンクを表示する" do
+      get root_path
+
+      link = page.at_css("p a[href='/users/#{user.id}']")
+      expect(link&.text).to eq("自分のページ")
+      expect(link.parent.text).to include(user.email)
     end
 
     describe "ポストの作成" do
@@ -157,8 +171,9 @@ RSpec.describe "ポスト", type: :request do
         get root_path
 
         articles = page.css("section[aria-labelledby='timeline-heading'] article")
-        expect(articles.css("a").map(&:text)).to eq([ "編集", "編集" ])
-        expect(articles.css("a").map { |link| link["href"] }).to eq([
+        edit_links = articles.css("a[href$='/edit']")
+        expect(edit_links.map(&:text)).to eq([ "編集", "編集" ])
+        expect(edit_links.map { |link| link["href"] }).to eq([
           "/posts/#{newer_post.id}/edit", "/posts/#{own_post.id}/edit"
         ])
       end

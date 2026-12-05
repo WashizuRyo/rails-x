@@ -1,5 +1,6 @@
 class PostsController < ApplicationController
   before_action :authenticate_user!
+  before_action :set_post_navigation, only: [ :edit, :update, :destroy ]
 
   def create
     @post = current_user.posts.build(post_params)
@@ -20,7 +21,7 @@ class PostsController < ApplicationController
     @post = current_user.posts.find(params[:id])
 
     if @post.with_lock { @post.update(post_params) }
-      redirect_to root_path, notice: "投稿を編集しました", status: :see_other
+      redirect_to @post_return_path, notice: "投稿を編集しました", status: :see_other
     else
       render :edit, status: :unprocessable_content
     end
@@ -28,10 +29,15 @@ class PostsController < ApplicationController
 
   def destroy
     current_user.posts.find(params[:id]).destroy!
-    redirect_to root_path, notice: "ポストを削除しました。", status: :see_other
+    redirect_to @post_return_path, notice: "ポストを削除しました。", status: :see_other
   end
 
   private
+
+  def set_post_navigation
+    @post_origin = "profile" if params[:from] == "profile"
+    @post_return_path = @post_origin ? user_path(current_user) : root_path
+  end
 
   def post_params
     params.expect(post: [ :body ])
