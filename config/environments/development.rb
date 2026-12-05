@@ -35,12 +35,13 @@ Rails.application.configure do
   # Make template changes take effect immediately.
   config.action_mailer.perform_caching = false
 
-  # Use the browser-facing URL for links generated in mailer templates.
-  config.action_mailer.default_url_options = if (portless_url = ENV["PORTLESS_URL"].presence)
+  # Allow the Portless host and use its browser-facing URL in mailer links.
+  if (portless_url = ENV["PORTLESS_URL"].presence)
     url = URI.parse(portless_url)
-    { host: url.host, protocol: url.scheme, port: url.port }
+    config.hosts << url.host
+    config.action_mailer.default_url_options = { host: url.host, protocol: url.scheme, port: url.port }
   else
-    { host: "localhost", port: 3000 }
+    config.action_mailer.default_url_options = { host: "localhost", port: 3000 }
   end
 
   # Print deprecation notices to the Rails logger.
