@@ -93,7 +93,133 @@ RSpec.describe "ポスト", type: :request do
       expect(link.parent.text).to include(user.email)
     end
 
+    describe "ホームのページ送り" do
+      let(:pagination_selector) { "nav[aria-label='ポスト一覧のページ送り']" }
+
+      it "全ユーザーのポストを日時とIDの降順で35件ずつ表示する" do
+        same_time = 1.day.ago
+        user.posts.create!(body: "最古のポスト", created_at: same_time)
+        same_time_bodies = 33.times.map do |index|
+          user.posts.create!(body: "同時刻のポスト#{index}", created_at: same_time).body
+        end
+        other_user.posts.create!(body: "同時刻の別ユーザーのポスト", created_at: same_time)
+        user.posts.create!(body: "最新のポスト")
+
+        get root_path
+
+        expect(Nokogiri::HTML5(response.body).css(".post-body").map(&:text)).to eq(
+          [ "最新のポスト", "同時刻の別ユーザーのポスト", *same_time_bodies.reverse ]
+        )
+
+        get root_path(page: 2)
+
+        expect(page.css(".post-body").map(&:text)).to eq([ "最古のポスト" ])
+      end
+
+      it "0件と35件ではページ送りを表示しない" do
+        get root_path(page: 99)
+
+        empty_page = Nokogiri::HTML5(response.body)
+        expect(empty_page.css(".post-body")).to be_empty
+        expect(empty_page.at_css(pagination_selector)).to be_nil
+
+        35.times { |index| user.posts.create!(body: "ポスト#{index}") }
+        get root_path
+
+        expect(page.css(".post-body").size).to eq(35)
+        expect(page.at_css(pagination_selector)).to be_nil
+      end
+
+      it "空や無効なページ番号では先頭を、範囲を超える番号では末尾を表示する" do
+        bodies = 36.times.map { |index| user.posts.create!(body: "ポスト#{index}").body }.reverse
+
+        [ "", "abc", "1.5", "2abc", "0", "-2", [ "2" ], { number: "2" } ].each do |invalid_page|
+          get root_path(page: invalid_page)
+
+          expect(response).to have_http_status(:ok)
+          expect(Nokogiri::HTML5(response.body).css(".post-body").map(&:text)).to eq(bodies.first(35))
+        end
+
+        get root_path(page: "9" * 100)
+
+        expect(page.css(".post-body").map(&:text)).to eq(bodies.last(1))
+      end
+
+      it "先頭・末尾と現在ページの前後2ページを、前後のリンクと省略記号付きで表示する" do
+        same_time = 1.day.ago
+        bodies = 351.times.map do |index|
+          other_user.posts.create!(body: "ポスト#{index}", created_at: same_time).body
+        end
+
+        bodies.reverse.each_slice(35).with_index(1) do |expected_bodies, number|
+          get root_path(page: number)
+
+          document = Nokogiri::HTML5(response.body)
+          expect(document.css(".post-body").map(&:text)).to eq(expected_bodies)
+          navigation = document.at_css("section[aria-labelledby='timeline-heading'] + #{pagination_selector}")
+          expect(navigation.at_css("[aria-current='page']").text).to eq(number.to_s)
+          links = navigation.css("a").to_h { |link| [ link.text, link["href"] ] }
+          expect(links["前へ"]).to eq(root_path(page: number - 1)) if number > 1
+          expect(links["次へ"]).to eq(root_path(page: number + 1)) if number < 11
+          expect(links).not_to have_key("前へ") if number == 1
+          expect(links).not_to have_key("次へ") if number == 11
+        end
+
+        get root_path(page: 6)
+
+        navigation = page.at_css(pagination_selector)
+        expect(navigation.text.split).to eq(%w[前へ 1 … 4 5 6 7 8 … 11 次へ])
+        expect(navigation.css("a").to_h { |link| [ link.text, link["href"] ] }).to eq(
+          { "前へ" => root_path(page: 5), "1" => root_path(page: 1), "4" => root_path(page: 4),
+            "5" => root_path(page: 5), "7" => root_path(page: 7), "8" => root_path(page: 8),
+            "11" => root_path(page: 11), "次へ" => root_path(page: 7) }
+        )
+      end
+    end
+
     describe "ポストの作成" do
+      context "2ページ目から投稿する場合" do
+        let(:older_post) { other_user.posts.create!(body: "最古のポスト", created_at: 1.day.ago) }
+        let(:form_page) { Nokogiri::HTML5(response.body).at_css("form[action='#{posts_path}'] input[name='page']") }
+
+        before do
+          older_post
+          35.times { |index| other_user.posts.create!(body: "ポスト#{index}") }
+          get root_path(page: 2)
+        end
+
+        it "保存するとホームの1ページ目に戻り、新しいポストを表示する" do
+          expect(form_page&.[]("value")).to eq("2")
+
+          post posts_path, params: { page: form_page["value"], post: { body: "新しいポスト" } }
+
+          expect(response).to have_http_status(:see_other)
+          expect(response).to redirect_to(root_path)
+
+          follow_redirect!
+
+          expect(page.at_css("[aria-current='page']").text).to eq("1")
+          expect(page.css(".post-body").size).to eq(35)
+          expect(page.at_css(".post-body").text).to eq("新しいポスト")
+        end
+
+        it "入力エラー時は本文とエラーを保持し、2ページ目を再表示する" do
+          body = "あ" * 281
+          expect(form_page&.[]("value")).to eq("2")
+
+          expect {
+            post posts_path, params: { page: form_page["value"], post: { body: body } }
+          }.not_to change { user.posts.count }
+
+          expect(response).to have_http_status(:unprocessable_content)
+          expect(page.at_css("textarea").text).to eq(body)
+          expect(page.at_css("#post-body-errors").text).to include("280文字以内")
+          expect(page.css(".post-body").map(&:text)).to eq([ older_post.body ])
+          expect(page.at_css("[aria-current='page']").text).to eq("2")
+          expect(page.at_css("form[action='#{posts_path}'] input[name='page']")["value"]).to eq("2")
+        end
+      end
+
       it "ログイン中のユーザーの投稿として本文を保存し、成功メッセージと本文、空のフォームを表示する" do
         body = "  日本語😀 https://example.com\n<script>alert(1)</script>  \n"
 

@@ -9,15 +9,22 @@
     <%= button_to "ログアウト", destroy_user_session_path, method: :delete %>
 
     <%= form_with model: @post do |form| %>
+      <% if @timeline.current_page > 1 %>
+        <%= hidden_field_tag :page, @timeline.current_page %>
+      <% end %>
       <%= render "posts/body_field", form: form %>
       <%= form.submit "ポストする" %>
     <% end %>
 
-    <% if @posts.present? %>
+    <% if @timeline.posts.present? %>
       <section aria-labelledby="timeline-heading">
         <h2 id="timeline-heading">ポスト一覧</h2>
-        <%= render @posts, show_author: true %>
+        <%= render @timeline.posts, show_author: true %>
       </section>
+    <% end %>
+
+    <% if @timeline.last_page > 1 %>
+      <%= render "home/pagination", timeline: @timeline %>
     <% end %>
   <% else %>
     <p>X クローンへようこそ。</p>

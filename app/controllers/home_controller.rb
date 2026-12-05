@@ -3,6 +3,6 @@ class HomeController < ApplicationController
     return unless user_signed_in?
 
     @post = Post.new
-    @posts = Post.newest_first
+    @timeline = HomeTimeline.new(params[:page])
   end
 end
