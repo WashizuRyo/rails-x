@@ -2,7 +2,10 @@
   <h1>Rails X</h1>
 
   <% if user_signed_in? %>
-    <p>ログイン中: <%= current_user.email %></p>
+    <p>
+      ログイン中: <%= current_user.email %>
+      <%= link_to "自分のページ", user_path(current_user) %>
+    </p>
     <%= button_to "ログアウト", destroy_user_session_path, method: :delete %>
 
     <%= form_with model: @post do |form| %>
@@ -16,21 +19,7 @@
     <% if @timeline.posts.present? %>
       <section aria-labelledby="timeline-heading">
         <h2 id="timeline-heading">ポスト一覧</h2>
-        <% @timeline.posts.each do |post| %>
-          <article>
-            <p class="post-body"><%= post.body %></p>
-            <% if post.edited? %>
-              <p>編集済み</p>
-            <% end %>
-            <% if post.user_id == current_user.id %>
-              <div class="post-actions">
-                <%= link_to "編集", edit_post_path(post) %>
-                <%= button_to "削除", post_path(post), method: :delete,
-                      form: { data: { turbo_confirm: "このポストを削除しますか？" } } %>
-              </div>
-            <% end %>
-          </article>
-        <% end %>
+        <%= render @timeline.posts, show_author: true %>
       </section>
     <% end %>
 
