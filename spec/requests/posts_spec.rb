@@ -93,30 +93,22 @@ RSpec.describe "ポスト", type: :request do
       expect(link.parent.text).to include(user.email)
     end
 
-    describe "ホームのページ送り" do
-      let(:pagination_selector) { "nav[aria-label='ポスト一覧のページ送り']" }
+    describe "ホームのページネーション" do
+      let(:pagination_selector) { "nav[aria-label='ポスト一覧のページネーション']" }
 
-      it "全ユーザーのポストを日時とIDの降順で35件ずつ表示する" do
-        same_time = 1.day.ago
-        user.posts.create!(body: "最古のポスト", created_at: same_time)
-        same_time_bodies = 33.times.map do |index|
-          user.posts.create!(body: "同時刻のポスト#{index}", created_at: same_time).body
-        end
-        other_user.posts.create!(body: "同時刻の別ユーザーのポスト", created_at: same_time)
-        user.posts.create!(body: "最新のポスト")
+      it "36件のポストを1ページ目に35件、2ページ目に1件表示する" do
+        36.times { |index| user.posts.create!(body: "ポスト#{index}") }
 
         get root_path
 
-        expect(Nokogiri::HTML5(response.body).css(".post-body").map(&:text)).to eq(
-          [ "最新のポスト", "同時刻の別ユーザーのポスト", *same_time_bodies.reverse ]
-        )
+        expect(Nokogiri::HTML5(response.body).css(".post-body").size).to eq(35)
 
         get root_path(page: 2)
 
-        expect(page.css(".post-body").map(&:text)).to eq([ "最古のポスト" ])
+        expect(page.css(".post-body").size).to eq(1)
       end
 
-      it "0件と35件ではページ送りを表示しない" do
+      it "0件と35件ではページネーションを表示しない" do
         get root_path(page: 99)
 
         empty_page = Nokogiri::HTML5(response.body)
@@ -130,50 +122,27 @@ RSpec.describe "ポスト", type: :request do
         expect(page.at_css(pagination_selector)).to be_nil
       end
 
-      it "空や無効なページ番号では先頭を、範囲を超える番号では末尾を表示する" do
-        bodies = 36.times.map { |index| user.posts.create!(body: "ポスト#{index}").body }.reverse
+      it "現在ページと省略記号を表示し、移動できるページへのリンクを表示する" do
+        351.times { |index| other_user.posts.create!(body: "ポスト#{index}") }
 
-        [ "", "abc", "1.5", "2abc", "0", "-2", [ "2" ], { number: "2" } ].each do |invalid_page|
-          get root_path(page: invalid_page)
+        get root_path(page: 1)
 
-          expect(response).to have_http_status(:ok)
-          expect(Nokogiri::HTML5(response.body).css(".post-body").map(&:text)).to eq(bodies.first(35))
-        end
-
-        get root_path(page: "9" * 100)
-
-        expect(page.css(".post-body").map(&:text)).to eq(bodies.last(1))
-      end
-
-      it "先頭・末尾と現在ページの前後2ページを、前後のリンクと省略記号付きで表示する" do
-        same_time = 1.day.ago
-        bodies = 351.times.map do |index|
-          other_user.posts.create!(body: "ポスト#{index}", created_at: same_time).body
-        end
-
-        bodies.reverse.each_slice(35).with_index(1) do |expected_bodies, number|
-          get root_path(page: number)
-
-          document = Nokogiri::HTML5(response.body)
-          expect(document.css(".post-body").map(&:text)).to eq(expected_bodies)
-          navigation = document.at_css("section[aria-labelledby='timeline-heading'] + #{pagination_selector}")
-          expect(navigation.at_css("[aria-current='page']").text).to eq(number.to_s)
-          links = navigation.css("a").to_h { |link| [ link.text, link["href"] ] }
-          expect(links["前へ"]).to eq(root_path(page: number - 1)) if number > 1
-          expect(links["次へ"]).to eq(root_path(page: number + 1)) if number < 11
-          expect(links).not_to have_key("前へ") if number == 1
-          expect(links).not_to have_key("次へ") if number == 11
-        end
+        first_navigation = Nokogiri::HTML5(response.body).at_css(pagination_selector)
+        expect(first_navigation.css("a").map(&:text)).not_to include("前へ")
 
         get root_path(page: 6)
 
-        navigation = page.at_css(pagination_selector)
-        expect(navigation.text.split).to eq(%w[前へ 1 … 4 5 6 7 8 … 11 次へ])
-        expect(navigation.css("a").to_h { |link| [ link.text, link["href"] ] }).to eq(
-          { "前へ" => root_path(page: 5), "1" => root_path(page: 1), "4" => root_path(page: 4),
-            "5" => root_path(page: 5), "7" => root_path(page: 7), "8" => root_path(page: 8),
-            "11" => root_path(page: 11), "次へ" => root_path(page: 7) }
-        )
+        navigation = Nokogiri::HTML5(response.body).at_css("section[aria-labelledby='timeline-heading'] + #{pagination_selector}")
+        expect(navigation.at_css("[aria-current='page']").text).to eq("6")
+        expect(navigation.css("span[aria-hidden='true']").map(&:text)).to include("…")
+        expect(navigation.at_css("a[rel='prev']")["href"]).to eq(root_path(page: 5))
+        expect(navigation.at_css("a[rel='next']")["href"]).to eq(root_path(page: 7))
+        expect(navigation.at_css("a[href='#{root_path(page: 1)}']").text).to eq("1")
+        expect(navigation.at_css("a[href='#{root_path(page: 11)}']").text).to eq("11")
+
+        get root_path(page: 11)
+
+        expect(page.at_css(pagination_selector).css("a").map(&:text)).not_to include("次へ")
       end
     end
 

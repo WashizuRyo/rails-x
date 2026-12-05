@@ -1,18 +1,15 @@
-<nav aria-label="ポスト一覧のページ送り">
+<nav aria-label="ポスト一覧のページネーション">
   <% if timeline.current_page > 1 %>
     <%= link_to "前へ", root_path(page: timeline.current_page - 1), rel: "prev" %>
   <% end %>
 
-  <% page_numbers = timeline.page_numbers %>
-  <% page_numbers.each_with_index do |number, index| %>
-    <% previous_number = page_numbers[index - 1] if index.positive? %>
-    <% if previous_number && number - previous_number > 1 %>
+  <% timeline.pagination_items.each do |item| %>
+    <% if item == HomeTimeline::ELLIPSIS %>
       <span aria-hidden="true">…</span>
-    <% end %>
-    <% if number == timeline.current_page %>
-      <span aria-current="page"><%= number %></span>
+    <% elsif item == timeline.current_page %>
+      <span aria-current="page"><%= item %></span>
     <% else %>
-      <%= link_to number, root_path(page: number) %>
+      <%= link_to item, root_path(page: item) %>
     <% end %>
   <% end %>
 

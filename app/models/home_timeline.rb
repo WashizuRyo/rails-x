@@ -1,5 +1,6 @@
 class HomeTimeline
   PER_PAGE = 35
+  ELLIPSIS = :ellipsis
 
   attr_reader :current_page, :last_page, :posts
 
@@ -10,10 +11,14 @@ class HomeTimeline
     @posts = Post.newest_first.limit(PER_PAGE).offset((current_page - 1) * PER_PAGE)
   end
 
-  def page_numbers
+  def pagination_items
     first_neighbor = [ current_page - 2, 1 ].max
     last_neighbor = [ current_page + 2, last_page ].min
+    numbers = [ 1, *(first_neighbor..last_neighbor), last_page ].uniq
 
-    [ 1, *(first_neighbor..last_neighbor), last_page ].uniq
+    numbers.each_cons(2).each_with_object([ numbers.first ]) do |(previous, number), items|
+      items << ELLIPSIS if number - previous > 1
+      items << number
+    end
   end
 end
