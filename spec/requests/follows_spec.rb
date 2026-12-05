@@ -103,6 +103,38 @@ RSpec.describe "フォロー", type: :request do
       expect(other_user.followers.reload).to contain_exactly(third_user)
     end
 
+    it "重複登録の直後に解除されても、フォロー要求はプロフィールへ戻る" do
+      relationship = Follow.create!(follower: user, followed: other_user)
+      unique_conflict = false
+      finish_unfollow = lambda do |*args|
+        payload = args.last
+        unique_conflict = true if payload[:exception]&.first == "ActiveRecord::RecordNotUnique"
+        # Remove the row after the database rolls back the duplicate insert and before Rails looks it up.
+        if unique_conflict && payload[:sql].start_with?("ROLLBACK TO SAVEPOINT")
+          relationship.delete
+        end
+      end
+
+      ActiveSupport::Notifications.subscribed(finish_unfollow, "sql.active_record") do
+        post follow_path
+      end
+
+      expect(relationship).to be_destroyed
+      expect(response).to have_http_status(:see_other)
+      expect(response).to redirect_to(profile_path)
+      follow_redirect!
+      expect(page.text).to include("フォロワー 0人")
+    end
+
+    it "存在しないユーザーのフォロー・解除には404を返す" do
+      missing_path = "/users/#{User.maximum(:id) + 1}/follow"
+      post missing_path
+      expect(response).to have_http_status(:not_found)
+
+      delete missing_path
+      expect(response).to have_http_status(:not_found)
+    end
+
     it "自分と他のユーザーのプロフィールの人数から、それぞれの空の一覧を開ける" do
       [ user, other_user ].each do |account|
         {

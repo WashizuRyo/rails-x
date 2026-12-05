@@ -3,7 +3,7 @@ class FollowsController < ApplicationController
   before_action :set_followed
 
   def create
-    current_user.outgoing_follows.create_or_find_by!(followed: @followed)
+    register_follow
     redirect_to user_path(@followed), status: :see_other
   rescue ActiveRecord::RecordInvalid
     head 422
@@ -15,6 +15,12 @@ class FollowsController < ApplicationController
   end
 
   private
+
+  def register_follow
+    current_user.outgoing_follows.create_or_find_by!(followed: @followed)
+  rescue ActiveRecord::RecordNotFound
+    # An unfollow removed the existing row before the uniqueness fallback could load it.
+  end
 
   def set_followed
     @followed = User.find(params[:user_id])
