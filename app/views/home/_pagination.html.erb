@@ -5,7 +5,8 @@
 
   <% page_numbers = timeline.page_numbers %>
   <% page_numbers.each_with_index do |number, index| %>
-    <% if index.positive? && number > page_numbers[index - 1] + 1 %>
+    <% previous_number = page_numbers[index - 1] if index.positive? %>
+    <% if previous_number && number - previous_number > 1 %>
       <span aria-hidden="true">…</span>
     <% end %>
     <% if number == timeline.current_page %>
