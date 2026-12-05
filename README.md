@@ -51,29 +51,6 @@ bin/rubocop
 bundle exec rspec
 ```
 
-## IssueからPRまでの開発
-
-Codex用のスキルを `.agents/skills/` に置いています。
-GitHubを操作する環境では、GitHub CLI（`gh`）と対象リポジトリへの読み書き権限が必要です。
-
-1. `grilling` で要望や設計上の判断を対話で掘り下げ、認識を合わせます。
-2. `to-spec` で会話の内容を仕様にまとめ、テストで確認する範囲を人と確認してGitHub Issueを作成します。
-3. 人が `implement-issue` に対象Issueを指定し、TDDでの実装、PR作成、CIとCodeRabbitへの対応を依頼します。
-4. 人がPRをレビューし、マージを判断します。
-
-依頼例は次のとおりです。
-
-```text
-$grilling ホームから本文を投稿する機能の仕様を詰めたい。本文は最大280文字。
-
-$to-spec
-
-$implement-issue #123
-```
-
-`to-spec` は明示的に呼び出して使います。
-Issueを作成した後、人が対象Issueを指定して実装を依頼します。
-
 ## PRタイトル・コミットメッセージ
 
 PRタイトルとコミットメッセージは、先頭に変更内容に合ったprefixを付け、
@@ -89,13 +66,5 @@ PRタイトルとコミットメッセージは、先頭に変更内容に合っ
 | `perf` | パフォーマンスの改善 |
 | `ci` | CIの設定変更 |
 | `chore` | その他の保守作業 |
-
-コミットメッセージは本文を含めて英語で書き、件名は `Add`、`Fix`、`Update` などの命令形で簡潔に記述します。
-
-```text
-feat: Add post creation
-fix: Reject empty post bodies
-docs: Document the issue workflow
-```
 
 PRは `.github/pull_request_template.md` に従って作成します。
