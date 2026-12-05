@@ -1,7 +1,13 @@
 Rails.application.routes.draw do
   devise_for :users
   root "home#index"
-  resources :users, only: :show, constraints: { id: /\d+/ }
+  resources :users, only: :show, constraints: { id: /\d+/ } do
+    resource :follow, only: [ :create, :destroy ]
+    member do
+      get :following
+      get :followers
+    end
+  end
   resources :posts, only: [ :create, :edit, :update, :destroy ]
   # Define your application routes per the DSL in https://guides.rubyonrails.org/routing.html
 

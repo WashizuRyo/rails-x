@@ -1,0 +1,14 @@
+<main>
+  <h1>ユーザ #<%= @user.id %> の<%= heading %></h1>
+  <p><%= link_to "プロフィールに戻る", user_path(@user) %></p>
+
+  <% if users.present? %>
+    <ul>
+      <% users.each do |user| %>
+        <li><%= link_to "ユーザ ##{user.id}", user_path(user) %></li>
+      <% end %>
+    </ul>
+  <% else %>
+    <p><%= empty_message %></p>
+  <% end %>
+</main>
