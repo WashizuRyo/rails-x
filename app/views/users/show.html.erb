@@ -1,6 +1,17 @@
 <main>
   <h1>ユーザ #<%= @user.id %></h1>
 
+  <p><%= link_to "フォロー中 #{@user.outgoing_follows.count}人", following_user_path(@user) %></p>
+  <p><%= link_to "フォロワー #{@user.incoming_follows.count}人", followers_user_path(@user) %></p>
+
+  <% if @user != current_user %>
+    <% if @following %>
+      <%= button_to "フォロー解除", user_follow_path(@user), method: :delete %>
+    <% else %>
+      <%= button_to "フォロー", user_follow_path(@user), method: :post %>
+    <% end %>
+  <% end %>
+
   <% if @posts.present? %>
     <section aria-labelledby="posts-heading">
       <h2 id="posts-heading">ポスト一覧</h2>
