@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 This skill takes the current conversation context and codebase understanding and produces a spec. Do NOT interview the user; just synthesize what you already know.
 
-Use the GitHub issue tracker for this repository. Resolve the repository from the Git remote and check which labels it already has.
+Use the GitHub issue tracker for this repository. Resolve the repository from the Git remote.
 
 ## Process
 
@@ -16,7 +16,7 @@ Use the GitHub issue tracker for this repository. Resolve the repository from th
 
 Check with the user that these seams match their expectations.
 
-3. Write the spec using the template below, then publish it to the project issue tracker. Apply the `ready-for-agent` triage label if it exists in the repository.
+3. Write the spec using the template below, then publish it to the project issue tracker.
 
 <spec-template>
 
