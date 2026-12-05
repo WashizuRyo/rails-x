@@ -1,2 +1,6 @@
 #!/usr/bin/env ruby
-exec "./bin/rails", "server", *ARGV
+begin
+  exec "portless", "run", "--name", "rails-x", "./bin/rails", "server", *ARGV
+rescue Errno::ENOENT
+  abort "Portless is required for bin/dev. Install it with npm install -g portless, or run bin/rails server directly."
+end

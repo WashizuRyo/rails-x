@@ -1,4 +1,5 @@
 require "active_support/core_ext/integer/time"
+require "uri"
 
 Rails.application.configure do
   # Settings specified here will take precedence over those in config/application.rb.
@@ -34,8 +35,13 @@ Rails.application.configure do
   # Make template changes take effect immediately.
   config.action_mailer.perform_caching = false
 
-  # Set localhost to be used by links generated in mailer templates.
-  config.action_mailer.default_url_options = { host: "localhost", port: 3000 }
+  # Use the browser-facing URL for links generated in mailer templates.
+  config.action_mailer.default_url_options = if (portless_url = ENV["PORTLESS_URL"].presence)
+    url = URI.parse(portless_url)
+    { host: url.host, protocol: url.scheme, port: url.port }
+  else
+    { host: "localhost", port: 3000 }
+  end
 
   # Print deprecation notices to the Rails logger.
   config.active_support.deprecation = :log

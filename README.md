@@ -24,11 +24,22 @@ bin/rails db:prepare
 
 ## Start
 
+開発サーバーは Portless 経由で起動できます。初回は Node.js 24 以上と
+Portless CLI を用意してください。
+
 ```sh
-bin/rails server
+npm install -g portless
+bin/dev
 ```
 
-ブラウザで <http://localhost:3000> を開いてください。
+起動時に表示される URL をブラウザで開いてください。通常は
+<https://rails-x.localhost> です。Git worktree ではブランチ名が
+サブドメインに付く場合があります。初回の HTTPS 起動時に、Portless の
+ローカル CA を信頼するための確認が表示されることがあります。
+[Portless の公式ドキュメント](https://github.com/vercel-labs/portless)
+
+Portless を使わずに起動する場合は、`bin/rails server` を実行して
+<http://localhost:3000> を開いてください。
 
 ## Check
 
