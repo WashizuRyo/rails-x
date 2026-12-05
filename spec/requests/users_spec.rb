@@ -1,6 +1,6 @@
 require "rails_helper"
 
-RSpec.describe "ユーザー個別ページ", type: :request do
+RSpec.describe "/users/:id", type: :request do
   let(:user) { User.create!(email: "author@example.com", password: "password123") }
   let(:other_user) { User.create!(email: "other@example.com", password: "password123") }
   let(:page) { Nokogiri::HTML5(response.body) }
