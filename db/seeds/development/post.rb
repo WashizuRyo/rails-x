@@ -1,7 +1,5 @@
 users = (1..5).map do |number|
-  User.find_or_create_by!(email: "timeline-#{number}@example.test") do |user|
-    user.password = "rails-x-dev-password"
-  end
+  User.find_by!(email: "#{number}@example.test")
 end
 
 users.each_with_index do |user, index|
