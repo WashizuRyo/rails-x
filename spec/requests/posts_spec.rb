@@ -167,7 +167,7 @@ RSpec.describe "ポスト", type: :request do
 
           follow_redirect!
 
-          expect(page.at_css("[aria-current='page']").text).to eq("1")
+          expect(page.at_css("nav[aria-label='ポスト一覧のページネーション'] [aria-current='page']").text).to eq("1")
           expect(page.css(".post-body").size).to eq(35)
           expect(page.at_css(".post-body").text).to eq("新しいポスト")
         end
@@ -184,7 +184,7 @@ RSpec.describe "ポスト", type: :request do
           expect(page.at_css("textarea").text).to eq(body)
           expect(page.at_css("#post-body-errors").text).to include("280文字以内")
           expect(page.css(".post-body").map(&:text)).to eq([ older_post.body ])
-          expect(page.at_css("[aria-current='page']").text).to eq("2")
+          expect(page.at_css("nav[aria-label='ポスト一覧のページネーション'] [aria-current='page']").text).to eq("2")
           expect(page.at_css("form[action='#{posts_path}'] input[name='page']")["value"]).to eq("2")
         end
       end

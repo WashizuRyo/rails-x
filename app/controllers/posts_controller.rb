@@ -1,4 +1,6 @@
 class PostsController < ApplicationController
+  include HomeTimelineContext
+
   before_action :authenticate_user!
   before_action :set_post_navigation, only: [ :edit, :update, :destroy ]
 
@@ -6,9 +8,9 @@ class PostsController < ApplicationController
     @post = current_user.posts.build(post_params)
 
     if @post.save
-      redirect_to root_path, notice: "ポストしました。", status: :see_other
+      redirect_to root_path(timeline: home_timeline_filter), notice: "ポストしました。", status: :see_other
     else
-      @timeline = HomeTimeline.new(params[:page])
+      load_home_timeline
       render "home/index", status: :unprocessable_content
     end
   end
@@ -35,8 +37,14 @@ class PostsController < ApplicationController
   private
 
   def set_post_navigation
-    @post_origin = "profile" if params[:from] == "profile"
-    @post_return_path = @post_origin ? user_path(current_user) : root_path
+    if params[:from] == "profile"
+      @post_navigation = { from: "profile" }
+      @post_return_path = user_path(current_user)
+    else
+      page = params[:page] if params[:page].is_a?(String)
+      @post_navigation = { timeline: home_timeline_filter, page: page }.compact
+      @post_return_path = root_path(**@post_navigation)
+    end
   end
 
   def post_params
