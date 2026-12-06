@@ -17,8 +17,8 @@
     <% end %>
 
     <% if @timeline.posts.present? %>
-      <section aria-labelledby="timeline-heading">
-        <h2 id="timeline-heading">ポスト一覧</h2>
+      <section>
+        <h2>ポスト一覧</h2>
         <%= render @timeline.posts, show_author: true %>
       </section>
     <% end %>
@@ -28,7 +28,7 @@
     <% end %>
   <% else %>
     <p>X クローンへようこそ。</p>
-    <nav aria-label="アカウント">
+    <nav>
       <%= link_to "サインアップ", new_user_registration_path %>
       <%= link_to "ログイン", new_user_session_path %>
     </nav>
