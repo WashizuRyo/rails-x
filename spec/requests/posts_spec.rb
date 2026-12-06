@@ -12,7 +12,7 @@ RSpec.describe "ポスト", type: :request do
       get root_path
 
       expect(page.at_css("textarea")).to be_nil
-      expect(page.at_css("section[aria-labelledby='timeline-heading']")).to be_nil
+      expect(page.at_css("main > section")).to be_nil
       expect(page.at_css(".post-body")).to be_nil
       expect(page.at_css("a[href='#{new_user_session_path}']").text).to eq("ログイン")
       expect(page.at_css("a[href='#{new_user_registration_path}']").text).to eq("サインアップ")
@@ -69,7 +69,7 @@ RSpec.describe "ポスト", type: :request do
 
       get root_path
 
-      timeline = page.at_css("section[aria-labelledby='timeline-heading']")
+      timeline = page.at_css("main > section")
       expect(timeline).to be_present
       expect(page.at_css("form[action='#{posts_path}'] ~ section")).to eq(timeline)
       expect(timeline.css(".post-body").map(&:text)).to eq([
@@ -132,7 +132,7 @@ RSpec.describe "ポスト", type: :request do
 
         get root_path(page: 6)
 
-        navigation = Nokogiri::HTML5(response.body).at_css("section[aria-labelledby='timeline-heading'] + #{pagination_selector}")
+        navigation = Nokogiri::HTML5(response.body).at_css("main > section + #{pagination_selector}")
         expect(navigation.at_css("[aria-current='page']").text).to eq("6")
         expect(navigation.css("span[aria-hidden='true']").map(&:text)).to include("…")
         expect(navigation.at_css("a[rel='prev']")["href"]).to eq(root_path(page: 5))
@@ -265,7 +265,7 @@ RSpec.describe "ポスト", type: :request do
 
         get root_path
 
-        articles = page.css("section[aria-labelledby='timeline-heading'] article")
+        articles = page.css("main > section article")
         edit_links = articles.css("a[href$='/edit']")
         expect(edit_links.map(&:text)).to eq([ "編集", "編集" ])
         expect(edit_links.map { |link| link["href"] }).to eq([
@@ -410,7 +410,7 @@ RSpec.describe "ポスト", type: :request do
 
         get root_path
 
-        forms = page.css('section[aria-labelledby="timeline-heading"] form')
+        forms = page.css("main > section form")
         expect(forms.map { |form| form["action"] }).to eq([ post_path(own_post), post_path(older_post) ])
         forms.each do |form|
           expect(form["method"]).to eq("post")
@@ -456,13 +456,13 @@ RSpec.describe "ポスト", type: :request do
 
         expect(response).to have_http_status(:see_other)
         follow_redirect!
-        expect(page.at_css("section[aria-labelledby='timeline-heading']")).to be_nil
+        expect(page.at_css("main > section")).to be_nil
         expect(page.at_css("form[action='#{posts_path}'] textarea")).to be_present
       end
 
       it "画面表示後に新しいポストが作成されても、表示時のIDのポストだけを削除する" do
         get root_path
-        action = page.at_css('section[aria-labelledby="timeline-heading"] form')["action"]
+        action = page.at_css("main > section form")["action"]
         newer_post = user.posts.create!(body: "別タブで作成した投稿", created_at: own_post.created_at + 1.second)
 
         post action, params: { _method: "delete" }
