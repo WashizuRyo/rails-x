@@ -19,3 +19,12 @@
   align-items: center;
   gap: 0.5rem;
 }
+
+.timeline-tabs {
+  display: flex;
+  gap: 1rem;
+}
+
+.timeline-tabs [aria-current="page"] {
+  font-weight: bold;
+}

@@ -4,11 +4,11 @@ class HomeTimeline
 
   attr_reader :current_page, :last_page, :posts
 
-  def initialize(page)
-    @last_page = [ Post.count.ceildiv(PER_PAGE), 1 ].max
+  def initialize(posts:, page:)
+    @last_page = [ posts.count.ceildiv(PER_PAGE), 1 ].max
     requested_page = Integer(page, 10, exception: false) if page.is_a?(String)
     @current_page = (requested_page || 1).clamp(1, last_page)
-    @posts = Post.newest_first.limit(PER_PAGE).offset((current_page - 1) * PER_PAGE)
+    @posts = posts.limit(PER_PAGE).offset((current_page - 1) * PER_PAGE)
   end
 
   def pagination_items

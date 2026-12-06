@@ -1,4 +1,4 @@
-<%# locals: (post:, show_author:, from: nil) %>
+<%# locals: (post:, show_author:, navigation: {}) %>
 <article>
   <% if show_author %>
     <%= link_to "ユーザ ##{post.user_id}", user_path(post.user_id) %>
@@ -9,8 +9,8 @@
   <% end %>
   <% if post.user_id == current_user.id %>
     <div class="post-actions">
-      <%= link_to "編集", edit_post_path(post, from: from) %>
-      <%= button_to "削除", post_path(post, from: from), method: :delete,
+      <%= link_to "編集", edit_post_path(post, **navigation) %>
+      <%= button_to "削除", post_path(post, **navigation), method: :delete,
             form: { data: { turbo_confirm: "このポストを削除しますか？" } } %>
     </div>
   <% end %>
