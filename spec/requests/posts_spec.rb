@@ -71,7 +71,7 @@ RSpec.describe "ポスト", type: :request do
 
       timeline = page.at_css("main > section")
       expect(timeline).to be_present
-      expect(page.at_css("form[action='#{posts_path}'] ~ section")).to eq(timeline)
+      expect(page.at_css("form[action='#{posts_path(page: 1)}'] ~ section")).to eq(timeline)
       expect(timeline.css(".post-body").map(&:text)).to eq([
         "最新の投稿", "同時刻の自分の投稿", "同時刻の別ユーザーの投稿", "以前の投稿"
       ])
@@ -83,6 +83,14 @@ RSpec.describe "ポスト", type: :request do
       expect(timeline.css("a[href^='/users/']").map(&:text)).to eq([
         "ユーザ ##{other_user.id}", "ユーザ ##{user.id}", "ユーザ ##{other_user.id}", "ユーザ ##{user.id}"
       ])
+    end
+
+    it "すべてのタブでポストが0件なら空の案内と投稿フォームを表示する" do
+      get root_path
+
+      expect(page.at_css(".timeline-tabs [aria-current='page']")&.text).to eq("すべて")
+      expect(page.text).to include("表示できるツイートはありません")
+      expect(page.at_css("form[action='#{posts_path(page: 1)}'] textarea")).to be_present
     end
 
     it "ポストが0件でもログイン表示の横に自分のページへのリンクを表示する" do
@@ -149,7 +157,7 @@ RSpec.describe "ポスト", type: :request do
     describe "ポストの作成" do
       context "2ページ目から投稿する場合" do
         let(:older_post) { other_user.posts.create!(body: "最古のポスト", created_at: 1.day.ago) }
-        let(:form_page) { Nokogiri::HTML5(response.body).at_css("form[action='#{posts_path}'] input[name='page']") }
+        let(:form_action) { Nokogiri::HTML5(response.body).at_css("form:has(textarea)")["action"] }
 
         before do
           older_post
@@ -158,9 +166,9 @@ RSpec.describe "ポスト", type: :request do
         end
 
         it "保存するとホームの1ページ目に戻り、新しいポストを表示する" do
-          expect(form_page&.[]("value")).to eq("2")
+          expect(form_action).to eq(posts_path(page: 2))
 
-          post posts_path, params: { page: form_page["value"], post: { body: "新しいポスト" } }
+          post form_action, params: { post: { body: "新しいポスト" } }
 
           expect(response).to have_http_status(:see_other)
           expect(response).to redirect_to(root_path)
@@ -174,10 +182,8 @@ RSpec.describe "ポスト", type: :request do
 
         it "入力エラー時は本文とエラーを保持し、2ページ目を再表示する" do
           body = "あ" * 281
-          expect(form_page&.[]("value")).to eq("2")
-
           expect {
-            post posts_path, params: { page: form_page["value"], post: { body: body } }
+            post form_action, params: { post: { body: body } }
           }.not_to change { user.posts.count }
 
           expect(response).to have_http_status(:unprocessable_content)
@@ -185,7 +191,7 @@ RSpec.describe "ポスト", type: :request do
           expect(page.at_css("#post-body-errors").text).to include("280文字以内")
           expect(page.css(".post-body").map(&:text)).to eq([ older_post.body ])
           expect(page.at_css("nav[aria-label='ポスト一覧のページネーション'] [aria-current='page']").text).to eq("2")
-          expect(page.at_css("form[action='#{posts_path}'] input[name='page']")["value"]).to eq("2")
+          expect(page.at_css("form:has(textarea)")["action"]).to eq(posts_path(page: 2))
         end
       end
 
@@ -266,10 +272,10 @@ RSpec.describe "ポスト", type: :request do
         get root_path
 
         articles = page.css("main > section article")
-        edit_links = articles.css("a[href$='/edit']")
+        edit_links = articles.css(".post-actions a")
         expect(edit_links.map(&:text)).to eq([ "編集", "編集" ])
         expect(edit_links.map { |link| link["href"] }).to eq([
-          "/posts/#{newer_post.id}/edit", "/posts/#{own_post.id}/edit"
+          edit_post_path(newer_post, page: 1), edit_post_path(own_post, page: 1)
         ])
       end
 
@@ -411,7 +417,9 @@ RSpec.describe "ポスト", type: :request do
         get root_path
 
         forms = page.css("main > section form")
-        expect(forms.map { |form| form["action"] }).to eq([ post_path(own_post), post_path(older_post) ])
+        expect(forms.map { |form| form["action"] }).to eq([
+          post_path(own_post, page: 1), post_path(older_post, page: 1)
+        ])
         forms.each do |form|
           expect(form["method"]).to eq("post")
           expect(form.at_css('input[name="_method"]')["value"]).to eq("delete")
@@ -457,7 +465,7 @@ RSpec.describe "ポスト", type: :request do
         expect(response).to have_http_status(:see_other)
         follow_redirect!
         expect(page.at_css("main > section")).to be_nil
-        expect(page.at_css("form[action='#{posts_path}'] textarea")).to be_present
+        expect(page.at_css("form[action='#{posts_path(page: 1)}'] textarea")).to be_present
       end
 
       it "画面表示後に新しいポストが作成されても、表示時のIDのポストだけを削除する" do

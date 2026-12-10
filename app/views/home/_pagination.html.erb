@@ -1,6 +1,6 @@
 <nav aria-label="ポスト一覧のページネーション">
   <% if timeline.current_page > 1 %>
-    <%= link_to "前へ", root_path(page: timeline.current_page - 1, timeline: timeline_filter), rel: "prev" %>
+    <%= link_to "前へ", root_path(page: timeline.current_page - 1, tab: tab), rel: "prev" %>
   <% end %>
 
   <% timeline.pagination_items.each do |item| %>
@@ -9,11 +9,11 @@
     <% elsif item == timeline.current_page %>
       <span aria-current="page"><%= item %></span>
     <% else %>
-      <%= link_to item, root_path(page: item, timeline: timeline_filter) %>
+      <%= link_to item, root_path(page: item, tab: tab) %>
     <% end %>
   <% end %>
 
   <% if timeline.current_page < timeline.last_page %>
-    <%= link_to "次へ", root_path(page: timeline.current_page + 1, timeline: timeline_filter), rel: "next" %>
+    <%= link_to "次へ", root_path(page: timeline.current_page + 1, tab: tab), rel: "next" %>
   <% end %>
 </nav>
