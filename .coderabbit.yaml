@@ -9,3 +9,9 @@ reviews:
     auto_incremental_review: true
     auto_pause_after_reviewed_commits: 0
     drafts: false
+
+knowledge_base:
+  code_guidelines:
+    filePatterns:
+      - files: .github/review-guidelines/request-specs.md
+        applyTo: spec/requests/**/*.rb
