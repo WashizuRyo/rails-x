@@ -1,4 +1,9 @@
 if Rails.env.development?
-  load Rails.root.join("db/seeds/development/user.rb")
-  load Rails.root.join("db/seeds/development/post.rb")
+  require_relative "seeds/development/user"
+  require_relative "seeds/development/post"
+  require_relative "seeds/development/follow"
+
+  users = DevelopmentSeedUsers.create
+  DevelopmentSeedPosts.create(users)
+  DevelopmentSeedFollows.create(users)
 end
