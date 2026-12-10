@@ -1,6 +1,6 @@
 require "rails_helper"
 
-RSpec.describe "フォロー", type: :request do
+RSpec.describe "/users/:user_id/follow", type: :request do
   include ActiveSupport::Testing::TimeHelpers
 
   let(:user) { User.create!(email: "user@example.com", password: "password123") }
@@ -11,6 +11,13 @@ RSpec.describe "フォロー", type: :request do
 
   def sign_in_as(account)
     post user_session_path, params: { user: { email: account.email, password: "password123" } }
+  end
+
+  def expect_empty_follow_list(label, empty_message)
+    expect(response).to have_http_status(:ok)
+    list_page = Nokogiri::HTML5(response.body)
+    expect(list_page.at_css("h1").text).to include(label)
+    expect(list_page.text).to include(empty_message)
   end
 
   it "未ログインの場合はフォローと解除ができない" do
@@ -39,7 +46,8 @@ RSpec.describe "フォロー", type: :request do
       expect(form["data-turbo-confirm"]).to be_nil
       expect(page.text).to include("フォロワー 0人")
 
-      post form["action"]
+      user_follow_path = form["action"]
+      post user_follow_path
       expect(response).to have_http_status(:see_other)
       expect(response).to redirect_to(other_user_profile_path)
       follow_redirect!
@@ -51,7 +59,8 @@ RSpec.describe "フォロー", type: :request do
       expect(updated_page.text).to include("フォロワー 1人", "フォロー中 0人")
       expect(other_user.following).to be_empty
 
-      post form["action"], params: { _method: form.at_css("input[name='_method']")["value"] }
+      user_follow_path = form["action"]
+      post user_follow_path, params: { _method: form.at_css("input[name='_method']")["value"] }
       expect(response).to have_http_status(:see_other)
       expect(response).to redirect_to(other_user_profile_path)
       follow_redirect!
@@ -103,22 +112,20 @@ RSpec.describe "フォロー", type: :request do
 
     it "自分と他のユーザーのプロフィールの人数から、それぞれの空の一覧を開ける" do
       [ user, other_user ].each do |account|
-        {
-          "following" => [ "フォロー中", "フォロー中のユーザはいません" ],
-          "followers" => [ "フォロワー", "フォロワーはいません" ]
-        }.each do |list, (label, empty_message)|
-          path = "#{user_path(account)}/#{list}"
-          get user_path(account)
-          link = Nokogiri::HTML5(response.body).at_css("a[href='#{path}']")
-          expect(link).to be_present
-          expect(link.text).to eq("#{label} 0人")
+        get user_path(account)
+        profile = Nokogiri::HTML5(response.body)
+        following_link = profile.at_css("a[href='#{following_user_path(account)}']")
+        followers_link = profile.at_css("a[href='#{followers_user_path(account)}']")
+        expect(following_link&.text).to eq("フォロー中 0人")
+        expect(followers_link&.text).to eq("フォロワー 0人")
 
-          get link["href"]
-          expect(response).to have_http_status(:ok)
-          list_page = Nokogiri::HTML5(response.body)
-          expect(list_page.at_css("h1").text).to include(label)
-          expect(list_page.text).to include(empty_message)
-        end
+        following_user_path = following_link["href"]
+        get following_user_path
+        expect_empty_follow_list("フォロー中", "フォロー中のユーザはいません")
+
+        followers_user_path = followers_link["href"]
+        get followers_user_path
+        expect_empty_follow_list("フォロワー", "フォロワーはいません")
       end
     end
 
@@ -151,7 +158,8 @@ RSpec.describe "フォロー", type: :request do
         links = list_page.css("main li a")
         expect(links.map { |link| link["href"] }).to eq(expected.map { |account| user_path(account) })
 
-        get links.first["href"]
+        user_path = links.first["href"]
+        get user_path
         expect(Nokogiri::HTML5(response.body).at_css("h1").text).to eq("ユーザ ##{expected.first.id}")
       end
     end
@@ -173,10 +181,12 @@ RSpec.describe "フォロー", type: :request do
       expect(following_link.text).to eq("フォロー中 0人")
       expect(followers_link.text).to eq("フォロワー 1人")
 
-      get following_link["href"]
+      following_user_path = following_link["href"]
+      get following_user_path
       expect(Nokogiri::HTML5(response.body).css("main li a")).to be_empty
 
-      get followers_link["href"]
+      followers_user_path = followers_link["href"]
+      get followers_user_path
       expect(Nokogiri::HTML5(response.body).css("main li a").map { |link| link["href"] }).to eq([ user_path(third_user) ])
     end
   end

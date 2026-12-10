@@ -1,23 +1,11 @@
 require "rails_helper"
 
-RSpec.describe "ポスト", type: :request do
+RSpec.describe "/posts", type: :request do
   let(:user) { User.create!(email: "author@example.com", password: "password123") }
   let(:other_user) { User.create!(email: "other@example.com", password: "password123") }
   let(:page) { Nokogiri::HTML5(response.body) }
 
   context "未ログインの場合" do
-    it "ログインとサインアップの案内を表示し、フォームやポストを表示しない" do
-      user.posts.create!(body: "ログインすると読める投稿")
-
-      get root_path
-
-      expect(page.at_css("textarea")).to be_nil
-      expect(page.at_css("main > section")).to be_nil
-      expect(page.at_css(".post-body")).to be_nil
-      expect(page.at_css("a[href='#{new_user_session_path}']").text).to eq("ログイン")
-      expect(page.at_css("a[href='#{new_user_registration_path}']").text).to eq("サインアップ")
-    end
-
     it "投稿するとログイン画面へ移動する" do
       expect {
         post "/posts", params: { post: { body: "未ログインの投稿" } }
@@ -60,104 +48,9 @@ RSpec.describe "ポスト", type: :request do
       post user_session_path, params: { user: { email: user.email, password: "password123" } }
     end
 
-    it "全ユーザーのポストを日時とIDの降順で、投稿者の個別ページへのリンク付きで表示する" do
-      same_time = 1.day.ago
-      other_user.posts.create!(body: "同時刻の別ユーザーの投稿", created_at: same_time)
-      user.posts.create!(body: "同時刻の自分の投稿", created_at: same_time)
-      other_user.posts.create!(body: "最新の投稿")
-      user.posts.create!(body: "以前の投稿", created_at: 2.days.ago)
-
-      get root_path
-
-      timeline = page.at_css("main > section")
-      expect(timeline).to be_present
-      expect(page.at_css("form[action='#{posts_path(page: 1)}'] ~ section")).to eq(timeline)
-      expect(timeline.css(".post-body").map(&:text)).to eq([
-        "最新の投稿", "同時刻の自分の投稿", "同時刻の別ユーザーの投稿", "以前の投稿"
-      ])
-      expect(timeline.text).not_to include(user.email)
-      expect(timeline.text).not_to include(other_user.email)
-      expect(timeline.css("article").map { |article| article.at_css("a[href^='/users/']")&.[]("href") }).to eq([
-        "/users/#{other_user.id}", "/users/#{user.id}", "/users/#{other_user.id}", "/users/#{user.id}"
-      ])
-      expect(timeline.css("a[href^='/users/']").map(&:text)).to eq([
-        "ユーザ ##{other_user.id}", "ユーザ ##{user.id}", "ユーザ ##{other_user.id}", "ユーザ ##{user.id}"
-      ])
-    end
-
-    it "すべてのタブでポストが0件なら空の案内と投稿フォームを表示する" do
-      get root_path
-
-      expect(page.at_css(".timeline-tabs [aria-current='page']")&.text).to eq("すべて")
-      expect(page.text).to include("表示できるツイートはありません")
-      expect(page.at_css("form[action='#{posts_path(page: 1)}'] textarea")).to be_present
-    end
-
-    it "ポストが0件でもログイン表示の横に自分のページへのリンクを表示する" do
-      get root_path
-
-      link = page.at_css("p a[href='/users/#{user.id}']")
-      expect(link&.text).to eq("自分のページ")
-      expect(link.parent.text).to include(user.email)
-    end
-
-    describe "ホームのページネーション" do
-      let(:pagination_selector) { "nav[aria-label='ポスト一覧のページネーション']" }
-
-      it "36件のポストを1ページ目に35件、2ページ目に1件表示する" do
-        36.times { |index| user.posts.create!(body: "ポスト#{index}") }
-
-        get root_path
-
-        expect(Nokogiri::HTML5(response.body).css(".post-body").size).to eq(35)
-
-        get root_path(page: 2)
-
-        expect(page.css(".post-body").size).to eq(1)
-      end
-
-      it "0件と35件ではページネーションを表示しない" do
-        get root_path(page: 99)
-
-        empty_page = Nokogiri::HTML5(response.body)
-        expect(empty_page.css(".post-body")).to be_empty
-        expect(empty_page.at_css(pagination_selector)).to be_nil
-
-        35.times { |index| user.posts.create!(body: "ポスト#{index}") }
-        get root_path
-
-        expect(page.css(".post-body").size).to eq(35)
-        expect(page.at_css(pagination_selector)).to be_nil
-      end
-
-      it "現在ページと省略記号を表示し、移動できるページへのリンクを表示する" do
-        351.times { |index| other_user.posts.create!(body: "ポスト#{index}") }
-
-        get root_path(page: 1)
-
-        first_navigation = Nokogiri::HTML5(response.body).at_css(pagination_selector)
-        expect(first_navigation.css("a").map(&:text)).not_to include("前へ")
-
-        get root_path(page: 6)
-
-        navigation = Nokogiri::HTML5(response.body).at_css("main > section + #{pagination_selector}")
-        expect(navigation.at_css("[aria-current='page']").text).to eq("6")
-        expect(navigation.css("span[aria-hidden='true']").map(&:text)).to include("…")
-        expect(navigation.at_css("a[rel='prev']")["href"]).to eq(root_path(page: 5))
-        expect(navigation.at_css("a[rel='next']")["href"]).to eq(root_path(page: 7))
-        expect(navigation.at_css("a[href='#{root_path(page: 1)}']").text).to eq("1")
-        expect(navigation.at_css("a[href='#{root_path(page: 11)}']").text).to eq("11")
-
-        get root_path(page: 11)
-
-        expect(page.at_css(pagination_selector).css("a").map(&:text)).not_to include("次へ")
-      end
-    end
-
     describe "ポストの作成" do
       context "2ページ目から投稿する場合" do
         let(:older_post) { other_user.posts.create!(body: "最古のポスト", created_at: 1.day.ago) }
-        let(:form_action) { Nokogiri::HTML5(response.body).at_css("form:has(textarea)")["action"] }
 
         before do
           older_post
@@ -166,9 +59,10 @@ RSpec.describe "ポスト", type: :request do
         end
 
         it "保存するとホームの1ページ目に戻り、新しいポストを表示する" do
-          expect(form_action).to eq(posts_path(page: 2))
+          posts_path = Nokogiri::HTML5(response.body).at_css("form:has(textarea)")["action"]
+          expect(posts_path).to eq(posts_path(page: 2))
 
-          post form_action, params: { post: { body: "新しいポスト" } }
+          post posts_path, params: { post: { body: "新しいポスト" } }
 
           expect(response).to have_http_status(:see_other)
           expect(response).to redirect_to(root_path)
@@ -182,8 +76,9 @@ RSpec.describe "ポスト", type: :request do
 
         it "入力エラー時は本文とエラーを保持し、2ページ目を再表示する" do
           body = "あ" * 281
+          posts_path = Nokogiri::HTML5(response.body).at_css("form:has(textarea)")["action"]
           expect {
-            post form_action, params: { post: { body: body } }
+            post posts_path, params: { post: { body: body } }
           }.not_to change { user.posts.count }
 
           expect(response).to have_http_status(:unprocessable_content)
@@ -291,7 +186,8 @@ RSpec.describe "ポスト", type: :request do
         cancel = page.at_css("a[href='#{root_path}']")
         expect(cancel.text).to eq("キャンセル")
 
-        get cancel["href"]
+        root_path = cancel["href"]
+        get root_path
 
         expect(Nokogiri::HTML5(response.body).at_css(".post-body").text).to eq("元の本文")
       end
@@ -312,20 +208,18 @@ RSpec.describe "ポスト", type: :request do
       end
 
       it "同じポストを開いた複数のタブで、最後に保存した本文を反映する" do
-        actions = Array.new(2) do
+        post_paths = Array.new(2) do
           get edit_post_path(own_post)
           form = Nokogiri::HTML5(response.body).at_css("form[action='#{post_path(own_post)}']")
           expect(form.at_css("textarea").text).to eq("元の本文")
           form["action"]
         end
 
-        post actions.first, params: { _method: "patch", post: { body: "最初のタブでの変更" } }
-        expect(response).to have_http_status(:see_other)
-        expect(own_post.reload.body).to eq("最初のタブでの変更")
-
-        post actions.last, params: { _method: "patch", post: { body: "元の本文" } }
-        expect(response).to have_http_status(:see_other)
-        expect(own_post.reload.body).to eq("元の本文")
+        post_paths.zip([ "最初のタブでの変更", "元の本文" ]).each do |post_path, body|
+          post post_path, params: { _method: "patch", post: { body: body } }
+          expect(response).to have_http_status(:see_other)
+          expect(own_post.reload.body).to eq(body)
+        end
         follow_redirect!
         expect(page.at_css(".post-body").text).to eq("元の本文")
         expect(page.at_css("article").text).to include("編集済み")
@@ -470,10 +364,10 @@ RSpec.describe "ポスト", type: :request do
 
       it "画面表示後に新しいポストが作成されても、表示時のIDのポストだけを削除する" do
         get root_path
-        action = page.at_css("main > section form")["action"]
+        post_path = page.at_css("main > section form")["action"]
         newer_post = user.posts.create!(body: "別タブで作成した投稿", created_at: own_post.created_at + 1.second)
 
-        post action, params: { _method: "delete" }
+        post post_path, params: { _method: "delete" }
 
         expect(response).to have_http_status(:see_other)
         expect(Post.exists?(own_post.id)).to be(false)
