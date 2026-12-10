@@ -53,7 +53,8 @@ RSpec.describe "/?tab=following", type: :request do
       following_link = document.at_css("a[href='/?tab=following']")
       expect(following_link&.text).to eq("フォロー中")
 
-      get following_link["href"]
+      root_path = following_link["href"]
+      get root_path
 
       expect(document.at_css("a[aria-current='page']")&.text).to eq("フォロー中")
       expect(post_bodies).to eq([ "最新のポスト", "自分のポスト", "フォロー先のポスト", "古いポスト" ])
@@ -98,12 +99,12 @@ RSpec.describe "/?tab=following", type: :request do
       get "/?tab=following"
 
       second_page = root_path(tab: "following", page: 2)
-      next_link = pagination.at_css("a[rel='next']")
-      expect(next_link["href"]).to eq(second_page)
+      root_path = pagination.at_css("a[rel='next']")["href"]
+      expect(root_path).to eq(second_page)
       expect(pagination.at_css("a[href='#{second_page}']").text).to eq("2")
       expect(post_bodies.size).to eq(35)
 
-      get next_link["href"]
+      get root_path
       expect(post_bodies).to eq([ oldest_post.body ])
 
       get second_page
@@ -125,13 +126,10 @@ RSpec.describe "/?tab=following", type: :request do
         get "/?page=2&tab=following"
       end
 
-      def post_form_path
-        document.at_css("form:has(textarea)")["action"]
-      end
-
       it "投稿するとフォロー中の1ページ目に戻る" do
-        expect(post_form_path).to eq(posts_path(tab: "following", page: 2))
-        post post_form_path, params: { post: { body: "新しいポスト" } }
+        posts_path = document.at_css("form:has(textarea)")["action"]
+        expect(posts_path).to eq(posts_path(tab: "following", page: 2))
+        post posts_path, params: { post: { body: "新しいポスト" } }
 
         expect(response).to redirect_to("/?tab=following")
         follow_redirect!
@@ -142,7 +140,8 @@ RSpec.describe "/?tab=following", type: :request do
       it "投稿エラー時はフォロー中の2ページ目に入力とエラーを表示する" do
         body = "あ" * 281
 
-        post post_form_path, params: { post: { body: body } }
+        posts_path = document.at_css("form:has(textarea)")["action"]
+        post posts_path, params: { post: { body: body } }
 
         expect(response).to have_http_status(:unprocessable_content)
         expect(document.at_css("a[aria-current='page']").text).to eq("フォロー中")
@@ -150,7 +149,7 @@ RSpec.describe "/?tab=following", type: :request do
         expect(post_bodies).to eq([ "編集・削除できるポスト" ])
         expect(document.at_css("textarea").text).to eq(body)
         expect(document.at_css("#post-body-errors").text).to include("280文字以内")
-        expect(post_form_path).to eq(posts_path(tab: "following", page: 2))
+        expect(document.at_css("form:has(textarea)")["action"]).to eq(posts_path(tab: "following", page: 2))
       end
 
       it "編集のキャンセル先と保存後の戻り先にフォロー中のページを保持する" do

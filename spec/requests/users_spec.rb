@@ -72,12 +72,14 @@ RSpec.describe "/users/:id", type: :request do
       it "個別ページから編集を始め、キャンセルすると元の本文がある個別ページに戻る" do
         edit_link = page.css("article a").find { |link| link.text == "編集" }
         expect(edit_link).to be_present
-        get edit_link["href"]
+        edit_post_path = edit_link["href"]
+        get edit_post_path
 
         edit_page = Nokogiri::HTML5(response.body)
         cancel_link = edit_page.css("a").find { |link| link.text == "キャンセル" }
-        expect(cancel_link["href"]).to eq(profile_path)
-        get cancel_link["href"]
+        user_path = cancel_link["href"]
+        expect(user_path).to eq(profile_path)
+        get user_path
 
         expect(Nokogiri::HTML5(response.body).at_css(".post-body").text).to eq("元の本文")
       end
@@ -85,18 +87,19 @@ RSpec.describe "/users/:id", type: :request do
       it "個別ページから始めた編集では、入力エラー後に保存しても個別ページに戻る" do
         edit_link = page.css("article a").find { |link| link.text == "編集" }
         expect(edit_link).to be_present
-        get edit_link["href"]
+        edit_post_path = edit_link["href"]
+        get edit_post_path
 
         form = Nokogiri::HTML5(response.body).at_css("main form")
-        post form["action"], params: { _method: "patch", post: { body: "" } }
+        post_path = form["action"]
+        post post_path, params: { _method: "patch", post: { body: "" } }
 
         expect(response).to have_http_status(422)
         error_page = Nokogiri::HTML5(response.body)
         expect(error_page.at_css("#post-body-errors").text).to include("本文を入力してください")
         expect(error_page.at_css("a[href='#{profile_path}']").text).to eq("キャンセル")
-        retry_form = error_page.at_css("main form")
-
-        post retry_form["action"], params: { _method: "patch", post: { body: "変更後の本文" } }
+        post_path = error_page.at_css("main form")["action"]
+        post post_path, params: { _method: "patch", post: { body: "変更後の本文" } }
 
         expect(response).to have_http_status(:see_other)
         expect(response).to redirect_to(profile_path)
@@ -111,7 +114,8 @@ RSpec.describe "/users/:id", type: :request do
         expect(form["data-turbo-confirm"]).to eq("このポストを削除しますか？")
         expect(form.at_css("button").text).to eq("削除")
 
-        post form["action"], params: { _method: form.at_css("input[name='_method']")["value"] }
+        post_path = form["action"]
+        post post_path, params: { _method: form.at_css("input[name='_method']")["value"] }
 
         expect(response).to have_http_status(:see_other)
         expect(response).to redirect_to(profile_path)
