@@ -1,8 +1,6 @@
-<%# locals: (post:, show_author:, navigation: {}) %>
+<%# locals: (post:, navigation: {}) %>
 <article>
-  <% if show_author %>
-    <%= link_to "ユーザ ##{post.user_id}", user_path(post.user_id) %>
-  <% end %>
+  <%= link_to "ユーザ ##{post.user_id}", user_path(post.user_id) %>
   <p class="post-body"><%= post.body %></p>
   <% if post.edited? %>
     <p>編集済み</p>

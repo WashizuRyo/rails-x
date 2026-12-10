@@ -32,6 +32,8 @@ RSpec.describe "/users/:id", type: :request do
       expect(page.css(".post-body").map(&:text)).to eq([
         "最新のポスト", "編集後の本文", "同時刻の古いポスト", "以前のポスト"
       ])
+      author_links = page.css("article a[href='#{user_path(other_user)}']")
+      expect(author_links.map(&:text)).to eq([ "ユーザ ##{other_user.id}" ] * 4)
       edited_posts = page.css("article").select { |article| article.text.include?("編集済み") }
       expect(edited_posts.map { |article| article.at_css(".post-body").text }).to eq([ "編集後の本文" ])
       expect(page.css("article a").map(&:text)).not_to include("編集")

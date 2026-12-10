@@ -3,9 +3,9 @@ class HomeController < ApplicationController
     return unless user_signed_in?
 
     @post = Post.new
-    @timeline_filter = "following" if params[:timeline] == "following"
+    @tab = "following" if params[:tab] == "following"
     posts = Post.newest_first
-    posts = posts.for_following(current_user) if @timeline_filter
+    posts = posts.for_following(current_user) if @tab
     @timeline = HomeTimeline.new(posts: posts, page: params[:page])
   end
 end

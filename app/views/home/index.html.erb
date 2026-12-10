@@ -8,33 +8,29 @@
     </p>
     <%= button_to "ログアウト", destroy_user_session_path, method: :delete %>
 
-    <% page_number = @timeline.current_page if @timeline.current_page > 1 %>
-    <% navigation = { timeline: @timeline_filter, page: page_number }.compact %>
-    <%= form_with model: @post do |form| %>
-      <% navigation.each do |name, value| %>
-        <%= hidden_field_tag name, value %>
-      <% end %>
+    <% navigation = { tab: @tab, page: @timeline.current_page }.compact %>
+    <%= form_with model: @post, url: posts_path(**navigation) do |form| %>
       <%= render "posts/body_field", form: form %>
       <%= form.submit "ポストする" %>
     <% end %>
 
     <nav class="timeline-tabs" aria-label="タイムライン">
-      <%= link_to "すべて", root_path, aria: { current: ("page" unless @timeline_filter) } %>
-      <%= link_to "フォロー中", root_path(timeline: "following"),
-            aria: { current: ("page" if @timeline_filter) } %>
+      <%= link_to "すべて", root_path, aria: { current: ("page" unless @tab) } %>
+      <%= link_to "フォロー中", root_path(tab: "following"),
+            aria: { current: ("page" if @tab) } %>
     </nav>
 
     <% if @timeline.posts.present? %>
       <section>
         <h2>ポスト一覧</h2>
-        <%= render @timeline.posts, show_author: true, navigation: navigation %>
+        <%= render @timeline.posts, navigation: navigation %>
       </section>
-    <% elsif @timeline_filter %>
+    <% else %>
       <p>表示できるツイートはありません</p>
     <% end %>
 
     <% if @timeline.last_page > 1 %>
-      <%= render "home/pagination", timeline: @timeline, timeline_filter: @timeline_filter %>
+      <%= render "home/pagination", timeline: @timeline, tab: @tab %>
     <% end %>
   <% else %>
     <p>X クローンへようこそ。</p>
