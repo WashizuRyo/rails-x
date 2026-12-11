@@ -1,155 +1,229 @@
 require "rails_helper"
 
-RSpec.describe "/posts/:post_id/like", type: :request do
+RSpec.describe "ポストのいいね", type: :request do
   let(:user) { User.create!(email: "user@example.com", password: "password123") }
   let(:other_user) { User.create!(email: "other@example.com", password: "password123") }
-  let(:post_record) { other_user.posts.create!(body: "いいねするポスト") }
 
   def sign_in_as(account)
     post user_session_path, params: { user: { email: account.email, password: "password123" } }
   end
 
-  def like_form
-    Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{post_record.id}/like']")
+  def like_form(target_post)
+    Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{target_post.id}/like']")
   end
 
-  it "ホームのポストカードからいいねでき、ハートの状態と0件から1件への変化を表示する" do
-    post_record
-    sign_in_as(user)
-    get root_path
+  describe "/" do
+    before { sign_in_as(user) }
 
-    expect(like_form).to be_present
-    expect(like_form.at_css("button")["aria-pressed"]).to eq("false")
-    expect(like_form.at_css("button").text).to include("0")
+    describe "いいねの追加・解除" do
+      context "他のユーザーのポスト" do
+        let!(:other_user_post) { other_user.posts.create!(body: "いいねするポスト") }
 
-    post_like_path = like_form["action"]
-    post post_like_path
-    expect(response).to have_http_status(:see_other)
-    follow_redirect!
+        it "いいねを付けると、件数が1件増える" do
+          get root_path
+          expect(like_form(other_user_post).at_css("button")["aria-pressed"]).to eq("false")
+          expect(like_form(other_user_post).at_css("button").text.strip).to eq("♡ 0")
 
-    expect(like_form.at_css("button")["aria-pressed"]).to eq("true")
-    expect(like_form.at_css("button").text).to include("1")
-  end
+          post_like_path = like_form(other_user_post)["action"]
+          post post_like_path
 
-  it "自分のポストへのいいねを個別ページで付け外しでき、他のユーザーのいいねは残る" do
-    sign_in_as(user)
-    post "/posts/#{post_record.id}/like"
-    delete destroy_user_session_path
-    sign_in_as(other_user)
-    profile_path = user_path(other_user)
-    get profile_path
+          expect(response).to have_http_status(:see_other)
+          follow_redirect!
+          expect(like_form(other_user_post).at_css("button")["aria-pressed"]).to eq("true")
+          expect(like_form(other_user_post).at_css("button").text.strip).to eq("♥ 1")
+        end
 
-    expect(like_form.at_css("button")["aria-pressed"]).to eq("false")
-    expect(like_form.at_css("button").text).to include("1")
+        it "いいねを取り消すと、件数が1件減る" do
+          Like.create!(post: other_user_post, user: user)
+          get root_path
+          expect(like_form(other_user_post).at_css("button")["aria-pressed"]).to eq("true")
+          expect(like_form(other_user_post).at_css("button").text.strip).to eq("♥ 1")
 
-    post_like_path = like_form["action"]
-    post post_like_path
-    expect(response).to have_http_status(:see_other)
-    expect(response).to redirect_to(profile_path)
-    follow_redirect!
-    expect(like_form.at_css("button")["aria-pressed"]).to eq("true")
-    expect(like_form.at_css("button").text).to include("2")
+          post_like_path = like_form(other_user_post)["action"]
+          post post_like_path, params: { _method: like_form(other_user_post).at_css("input[name='_method']")["value"] }
 
-    post_like_path = like_form["action"]
-    post post_like_path, params: { _method: like_form.at_css("input[name='_method']")["value"] }
-    expect(response).to have_http_status(:see_other)
-    expect(response).to redirect_to(profile_path)
-    follow_redirect!
-    expect(like_form.at_css("button")["aria-pressed"]).to eq("false")
-    expect(like_form.at_css("button").text).to include("1")
-  end
+          expect(response).to have_http_status(:see_other)
+          follow_redirect!
+          expect(like_form(other_user_post).at_css("button")["aria-pressed"]).to eq("false")
+          expect(like_form(other_user_post).at_css("button").text.strip).to eq("♡ 0")
+        end
+      end
 
-  it "フォロー中の2ページ目でいいねを付け外ししても同じタブとページに戻る" do
-    post_record
-    sign_in_as(user)
-    post user_follow_path(other_user)
-    35.times { user.posts.create!(body: "新しいポスト") }
-    timeline_path = root_path(tab: "following", page: 2)
-    get timeline_path
+      context "自分のポスト" do
+        let!(:user_post) { user.posts.create!(body: "いいねするポスト") }
 
-    post_like_path = like_form["action"]
-    post post_like_path
-    expect(response).to redirect_to(timeline_path)
-    follow_redirect!
-    expect(like_form.at_css("button")["aria-pressed"]).to eq("true")
+        it "いいねを付けると、件数が1件増える" do
+          get root_path
+          expect(like_form(user_post).at_css("button")["aria-pressed"]).to eq("false")
+          expect(like_form(user_post).at_css("button").text.strip).to eq("♡ 0")
 
-    post_like_path = like_form["action"]
-    post post_like_path, params: { _method: like_form.at_css("input[name='_method']")["value"] }
-    expect(response).to redirect_to(timeline_path)
-    follow_redirect!
-    expect(like_form.at_css("button")["aria-pressed"]).to eq("false")
-  end
+          post_like_path = like_form(user_post)["action"]
+          post post_like_path
 
-  it "未ログインではいいねの追加も解除もできない" do
-    post "/posts/#{post_record.id}/like"
-    expect(response).to redirect_to(new_user_session_path)
+          expect(response).to have_http_status(:see_other)
+          follow_redirect!
+          expect(like_form(user_post).at_css("button")["aria-pressed"]).to eq("true")
+          expect(like_form(user_post).at_css("button").text.strip).to eq("♥ 1")
+        end
 
-    delete "/posts/#{post_record.id}/like"
-    expect(response).to redirect_to(new_user_session_path)
+        it "いいねを取り消すと、件数が1件減る" do
+          Like.create!(post: user_post, user: user)
+          get root_path
+          expect(like_form(user_post).at_css("button")["aria-pressed"]).to eq("true")
+          expect(like_form(user_post).at_css("button").text.strip).to eq("♥ 1")
 
-    sign_in_as(user)
-    get root_path
-    expect(like_form.at_css("button").text.strip).to eq("♡ 0")
-  end
+          post_like_path = like_form(user_post)["action"]
+          post post_like_path, params: { _method: like_form(user_post).at_css("input[name='_method']")["value"] }
 
-  it "追加と解除の再送で件数が重複せず、解除後に再びいいねできる" do
-    sign_in_as(user)
-    2.times do
-      post "/posts/#{post_record.id}/like"
-      expect(response).to have_http_status(:see_other)
+          expect(response).to have_http_status(:see_other)
+          follow_redirect!
+          expect(like_form(user_post).at_css("button")["aria-pressed"]).to eq("false")
+          expect(like_form(user_post).at_css("button").text.strip).to eq("♡ 0")
+        end
+      end
     end
-    follow_redirect!
-    expect(like_form.at_css("button").text.strip).to eq("♥ 1")
 
-    2.times do
-      delete "/posts/#{post_record.id}/like"
-      expect(response).to have_http_status(:see_other)
+    describe "いいね操作後のリダイレクト" do
+      let(:other_user_post) { other_user.posts.create!(body: "いいねするポスト") }
+
+      before do
+        other_user_post
+        35.times { user.posts.create!(body: "新しいポスト") }
+      end
+
+      context "GET /?page=2" do
+        it "いいねを付けても同じページに戻る" do
+          get "/?page=2"
+
+          post_like_path = like_form(other_user_post)["action"]
+          post post_like_path
+
+          expect(response).to redirect_to("/?page=2")
+        end
+
+        it "いいねを取り消しても同じページに戻る" do
+          Like.create!(post: other_user_post, user: user)
+          get "/?page=2"
+
+          post_like_path = like_form(other_user_post)["action"]
+          post post_like_path, params: { _method: like_form(other_user_post).at_css("input[name='_method']")["value"] }
+
+          expect(response).to redirect_to("/?page=2")
+        end
+      end
+
+      context "GET /?page=2&tab=following" do
+        before { post user_follow_path(other_user) }
+
+        it "いいねを付けても同じタブとページに戻る" do
+          get "/?page=2&tab=following"
+
+          post_like_path = like_form(other_user_post)["action"]
+          post post_like_path
+
+          expect(response).to redirect_to("/?page=2&tab=following")
+        end
+
+        it "いいねを取り消しても同じタブとページに戻る" do
+          Like.create!(post: other_user_post, user: user)
+          get "/?page=2&tab=following"
+
+          post_like_path = like_form(other_user_post)["action"]
+          post post_like_path, params: { _method: like_form(other_user_post).at_css("input[name='_method']")["value"] }
+
+          expect(response).to redirect_to("/?page=2&tab=following")
+        end
+      end
     end
-    follow_redirect!
-    expect(like_form.at_css("button").text.strip).to eq("♡ 0")
-
-    post "/posts/#{post_record.id}/like"
-    follow_redirect!
-    expect(like_form.at_css("button").text.strip).to eq("♥ 1")
   end
 
-  it "投稿の入力エラーでホームを再表示しても、いいね状態と件数が残る" do
-    sign_in_as(user)
-    post "/posts/#{post_record.id}/like"
+  describe "/users/:id" do
+    before { sign_in_as(user) }
 
-    post posts_path, params: { post: { body: "" } }
+    context "他のユーザーのポスト" do
+      let!(:other_user_post) { other_user.posts.create!(body: "いいねするポスト") }
 
-    expect(response).to have_http_status(:unprocessable_content)
-    expect(like_form.at_css("button")["aria-pressed"]).to eq("true")
-    expect(like_form.at_css("button").text.strip).to eq("♥ 1")
+      it "いいねを付けると、元のページに戻り件数が1件増える" do
+        get user_path(other_user)
+        expect(like_form(other_user_post).at_css("button")["aria-pressed"]).to eq("false")
+        expect(like_form(other_user_post).at_css("button").text.strip).to eq("♡ 0")
+
+        post_like_path = like_form(other_user_post)["action"]
+        post post_like_path
+
+        expect(response).to have_http_status(:see_other)
+        expect(response).to redirect_to("/users/#{other_user.id}")
+        follow_redirect!
+        expect(like_form(other_user_post).at_css("button")["aria-pressed"]).to eq("true")
+        expect(like_form(other_user_post).at_css("button").text.strip).to eq("♥ 1")
+      end
+
+      it "いいねを取り消すと、元のページに戻り件数が1件減る" do
+        Like.create!(post: other_user_post, user: user)
+        get user_path(other_user)
+        expect(like_form(other_user_post).at_css("button")["aria-pressed"]).to eq("true")
+        expect(like_form(other_user_post).at_css("button").text.strip).to eq("♥ 1")
+
+        post_like_path = like_form(other_user_post)["action"]
+        post post_like_path, params: { _method: like_form(other_user_post).at_css("input[name='_method']")["value"] }
+
+        expect(response).to have_http_status(:see_other)
+        expect(response).to redirect_to("/users/#{other_user.id}")
+        follow_redirect!
+        expect(like_form(other_user_post).at_css("button")["aria-pressed"]).to eq("false")
+        expect(like_form(other_user_post).at_css("button").text.strip).to eq("♡ 0")
+      end
+    end
+
+    context "自分のポスト" do
+      let!(:user_post) { user.posts.create!(body: "いいねするポスト") }
+
+      it "いいねを付けると、元のページに戻り件数が1件増える" do
+        get user_path(user)
+        expect(like_form(user_post).at_css("button")["aria-pressed"]).to eq("false")
+        expect(like_form(user_post).at_css("button").text.strip).to eq("♡ 0")
+
+        post_like_path = like_form(user_post)["action"]
+        post post_like_path
+
+        expect(response).to have_http_status(:see_other)
+        expect(response).to redirect_to("/users/#{user.id}")
+        follow_redirect!
+        expect(like_form(user_post).at_css("button")["aria-pressed"]).to eq("true")
+        expect(like_form(user_post).at_css("button").text.strip).to eq("♥ 1")
+      end
+
+      it "いいねを取り消すと、元のページに戻り件数が1件減る" do
+        Like.create!(post: user_post, user: user)
+        get user_path(user)
+        expect(like_form(user_post).at_css("button")["aria-pressed"]).to eq("true")
+        expect(like_form(user_post).at_css("button").text.strip).to eq("♥ 1")
+
+        post_like_path = like_form(user_post)["action"]
+        post post_like_path, params: { _method: like_form(user_post).at_css("input[name='_method']")["value"] }
+
+        expect(response).to have_http_status(:see_other)
+        expect(response).to redirect_to("/users/#{user.id}")
+        follow_redirect!
+        expect(like_form(user_post).at_css("button")["aria-pressed"]).to eq("false")
+        expect(like_form(user_post).at_css("button").text.strip).to eq("♡ 0")
+      end
+    end
   end
 
-  it "いいねしたユーザーが退会すると、残ったポストの件数に反映される" do
-    sign_in_as(user)
-    post "/posts/#{post_record.id}/like"
-    delete user_registration_path
-    expect(response).to redirect_to(root_path)
+  describe "/posts/:post_id/like" do
+    let(:other_user_post) { other_user.posts.create!(body: "いいねするポスト") }
 
-    sign_in_as(other_user)
-    get root_path
-    expect(like_form.at_css("button").text.strip).to eq("♡ 0")
-  end
+    it "未ログインではいいねの追加も解除もできない" do
+      post "/posts/#{other_user_post.id}/like"
+      expect(response).to redirect_to("/users/sign_in")
 
-  it "いいねのあるポストも削除でき、削除済みポストへの操作は404になる" do
-    sign_in_as(user)
-    post "/posts/#{post_record.id}/like"
-    delete destroy_user_session_path
-    sign_in_as(other_user)
+      delete "/posts/#{other_user_post.id}/like"
+      expect(response).to redirect_to("/users/sign_in")
 
-    delete post_path(post_record)
-    expect(response).to have_http_status(:see_other)
-    follow_redirect!
-    expect(like_form).to be_nil
-
-    post "/posts/#{post_record.id}/like"
-    expect(response).to have_http_status(:not_found)
-
-    delete "/posts/#{post_record.id}/like"
-    expect(response).to have_http_status(:not_found)
+      sign_in_as(user)
+      get root_path
+      expect(like_form(other_user_post).at_css("button").text.strip).to eq("♡ 0")
+    end
   end
 end

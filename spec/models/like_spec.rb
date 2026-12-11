@@ -1,6 +1,30 @@
 require "rails_helper"
 
 RSpec.describe Like, type: :model do
+  describe "外部キー制約" do
+    let(:author) { User.create!(email: "author@example.com", password: "password123") }
+    let(:liker) { User.create!(email: "liker@example.com", password: "password123") }
+    let(:post_record) { author.posts.create!(body: "いいねするポスト") }
+
+    it "ポストを削除すると、そのポストのいいねも削除される" do
+      like = described_class.create!(post: post_record, user: liker)
+
+      post_record.delete
+
+      expect(described_class.exists?(like.id)).to be(false)
+    end
+
+    it "ユーザーを削除すると、そのユーザーが付けたいいねだけが削除される" do
+      like = described_class.create!(post: post_record, user: liker)
+      author_like = described_class.create!(post: post_record, user: author)
+
+      liker.delete
+
+      expect(described_class.exists?(like.id)).to be(false)
+      expect(described_class.exists?(author_like.id)).to be(true)
+    end
+  end
+
   describe ".summaries_for" do
     let(:user) { User.create!(email: "user@example.com", password: "password123") }
     let(:other_user) { User.create!(email: "other@example.com", password: "password123") }
