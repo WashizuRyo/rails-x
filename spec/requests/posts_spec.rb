@@ -310,7 +310,7 @@ RSpec.describe "/posts", type: :request do
 
         get root_path
 
-        forms = page.css("main > section form")
+        forms = page.css("main > section .post-actions form")
         expect(forms.map { |form| form["action"] }).to eq([
           post_path(own_post, page: 1), post_path(older_post, page: 1)
         ])
@@ -364,7 +364,7 @@ RSpec.describe "/posts", type: :request do
 
       it "画面表示後に新しいポストが作成されても、表示時のIDのポストだけを削除する" do
         get root_path
-        post_path = page.at_css("main > section form")["action"]
+        post_path = page.at_css("main > section .post-actions form")["action"]
         newer_post = user.posts.create!(body: "別タブで作成した投稿", created_at: own_post.created_at + 1.second)
 
         post post_path, params: { _method: "delete" }

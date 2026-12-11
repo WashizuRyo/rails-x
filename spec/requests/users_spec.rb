@@ -37,7 +37,7 @@ RSpec.describe "/users/:id", type: :request do
       edited_posts = page.css("article").select { |article| article.text.include?("編集済み") }
       expect(edited_posts.map { |article| article.at_css(".post-body").text }).to eq([ "編集後の本文" ])
       expect(page.css("article a").map(&:text)).not_to include("編集")
-      expect(page.css("article form")).to be_empty
+      expect(page.css("article .post-actions form")).to be_empty
     end
 
     it "自分のポストが0件でも個別ページを表示する" do
@@ -109,7 +109,7 @@ RSpec.describe "/users/:id", type: :request do
 
       it "個別ページで最後のポストを削除すると、同じページに0件のメッセージを表示する" do
         other_user.posts.create!(body: "他のユーザーのポスト")
-        form = page.at_css("article form")
+        form = page.at_css("article .post-actions form")
         expect(form).to be_present
         expect(form["data-turbo-confirm"]).to eq("このポストを削除しますか？")
         expect(form.at_css("button").text).to eq("削除")

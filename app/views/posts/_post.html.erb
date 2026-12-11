@@ -1,9 +1,14 @@
-<%# locals: (post:, navigation: {}) %>
+<%# locals: (post:, navigation:, like_summaries:) %>
 <article>
   <%= link_to "ユーザ ##{post.user_id}", user_path(post.user_id) %>
   <p class="post-body"><%= post.body %></p>
   <% if post.edited? %>
     <p>編集済み</p>
+  <% end %>
+  <% like_count, liked = like_summaries.fetch(post.id, [ 0, false ]) %>
+  <%= button_to post_like_path(post, **navigation), method: liked ? :delete : :post,
+        aria: { label: "いいね #{like_count}件", pressed: liked } do %>
+    <span aria-hidden="true"><%= liked ? "♥" : "♡" %></span> <%= like_count %>
   <% end %>
   <% if post.user_id == current_user.id %>
     <div class="post-actions">
