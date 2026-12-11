@@ -23,7 +23,7 @@
     <% if @timeline.posts.present? %>
       <section>
         <h2>ポスト一覧</h2>
-        <%= render @timeline.posts, navigation: navigation, like_summaries: post_like_summaries(@timeline.posts) %>
+        <%= render @timeline.posts, navigation: navigation, like_summaries: Like.summaries_for(@timeline.posts, user: current_user) %>
       </section>
     <% else %>
       <p>表示できるツイートはありません</p>
