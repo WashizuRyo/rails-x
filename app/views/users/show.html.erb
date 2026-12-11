@@ -15,7 +15,7 @@
   <% if @posts.present? %>
     <section>
       <h2>ポスト一覧</h2>
-      <%= render @posts, navigation: { from: "profile" } %>
+      <%= render @posts, navigation: { from: "profile" }, like_summaries: post_like_summaries(@posts) %>
     </section>
   <% else %>
     <p>まだ投稿がありません</p>
