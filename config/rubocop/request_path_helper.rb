@@ -20,6 +20,10 @@ module RuboCop
         MSG = "Use a Rails path helper or a variable with the same name for `%<method>s`."
         RESTRICT_ON_SEND = %i[get post patch put delete head options].freeze
 
+        def on_new_investigation
+          @path_helpers = nil
+        end
+
         def on_send(node)
           return unless node.receiver.nil? || node.receiver.self_type?
 
@@ -36,25 +40,29 @@ module RuboCop
         end
 
         def external_dependency_checksum
-          Digest::SHA256.hexdigest(path_helpers.sort.join("\n"))
+          Digest::SHA256.hexdigest(load_path_helpers.sort.join("\n"))
         end
 
         private
 
         def path_helpers
-          @path_helpers ||= begin
-            require_relative "../application"
+          @path_helpers ||= load_path_helpers
+        end
 
-            application = ::Rails.application
-            unless application.initialized?
-              # Parallel RuboCop workers must not share Rails' local secret file.
-              application.config.secret_key_base = SecureRandom.hex(64)
-              require_relative "../environment"
-            end
+        def load_path_helpers
+          require_relative "../application"
 
-            application.reload_routes_unless_loaded
-            application.routes.named_routes.helper_names.grep(/_path\z/).map(&:to_sym).to_set
+          application = ::Rails.application
+          unless application.initialized?
+            # Parallel RuboCop workers must not share Rails' local secret file.
+            application.config.secret_key_base = SecureRandom.hex(64)
+            require_relative "../environment"
           end
+
+          unless application.reload_routes_unless_loaded
+            application.routes_reloader.execute_if_updated
+          end
+          application.routes.named_routes.helper_names.grep(/_path\z/).map(&:to_sym).to_set
         end
       end
     end
