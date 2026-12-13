@@ -93,7 +93,7 @@ RSpec.describe "ポストのいいね", type: :request do
 
       context "GET /?page=2" do
         it "いいねを付けても同じページに戻る" do
-          get "/?page=2"
+          get root_path(page: 2)
 
           post_like_path = like_form(other_user_post)["action"]
           post post_like_path
@@ -103,7 +103,7 @@ RSpec.describe "ポストのいいね", type: :request do
 
         it "いいねを取り消しても同じページに戻る" do
           Like.create!(post: other_user_post, user: user)
-          get "/?page=2"
+          get root_path(page: 2)
 
           post_like_path = like_form(other_user_post)["action"]
           post post_like_path, params: { _method: like_form(other_user_post).at_css("input[name='_method']")["value"] }
@@ -116,7 +116,7 @@ RSpec.describe "ポストのいいね", type: :request do
         before { post user_follow_path(other_user) }
 
         it "いいねを付けても同じタブとページに戻る" do
-          get "/?page=2&tab=following"
+          get root_path(page: 2, tab: "following")
 
           post_like_path = like_form(other_user_post)["action"]
           post post_like_path
@@ -126,7 +126,7 @@ RSpec.describe "ポストのいいね", type: :request do
 
         it "いいねを取り消しても同じタブとページに戻る" do
           Like.create!(post: other_user_post, user: user)
-          get "/?page=2&tab=following"
+          get root_path(page: 2, tab: "following")
 
           post_like_path = like_form(other_user_post)["action"]
           post post_like_path, params: { _method: like_form(other_user_post).at_css("input[name='_method']")["value"] }
@@ -215,10 +215,10 @@ RSpec.describe "ポストのいいね", type: :request do
     let(:other_user_post) { other_user.posts.create!(body: "いいねするポスト") }
 
     it "未ログインではいいねの追加も解除もできない" do
-      post "/posts/#{other_user_post.id}/like"
+      post post_like_path(other_user_post)
       expect(response).to redirect_to("/users/sign_in")
 
-      delete "/posts/#{other_user_post.id}/like"
+      delete post_like_path(other_user_post)
       expect(response).to redirect_to("/users/sign_in")
 
       sign_in_as(user)

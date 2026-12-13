@@ -8,7 +8,7 @@ RSpec.describe "/posts", type: :request do
   context "未ログインの場合" do
     it "投稿するとログイン画面へ移動する" do
       expect {
-        post "/posts", params: { post: { body: "未ログインの投稿" } }
+        post posts_path, params: { post: { body: "未ログインの投稿" } }
       }.not_to change { user.posts.count }
 
       expect(response).to redirect_to(new_user_session_path)
@@ -18,7 +18,7 @@ RSpec.describe "/posts", type: :request do
       own_post = user.posts.create!(body: "未ログイン時に残る投稿")
 
       expect {
-        delete "/posts/#{own_post.id}"
+        delete post_path(own_post)
       }.not_to change { user.posts.count }
 
       expect(response).to redirect_to(new_user_session_path)
@@ -27,7 +27,7 @@ RSpec.describe "/posts", type: :request do
     it "編集画面を開くとログイン画面へ移動する" do
       own_post = user.posts.create!(body: "元の本文")
 
-      get "/posts/#{own_post.id}/edit"
+      get edit_post_path(own_post)
 
       expect(response).to redirect_to(new_user_session_path)
     end
@@ -94,7 +94,7 @@ RSpec.describe "/posts", type: :request do
         body = "  日本語😀 https://example.com\n<script>alert(1)</script>  \n"
 
         expect {
-          post "/posts", params: { post: { body: body, user_id: other_user.id } }
+          post posts_path, params: { post: { body: body, user_id: other_user.id } }
         }.to change { user.posts.count }.by(1)
 
         expect(other_user.posts).to be_empty
@@ -115,7 +115,7 @@ RSpec.describe "/posts", type: :request do
       { "空欄" => "", "空白・改行のみ" => " \n\t　" }.each do |kind, body|
         it "本文が#{kind}の場合は保存せず、入力欄の近くにエラーを表示する" do
           expect {
-            post "/posts", params: { post: { body: body } }
+            post posts_path, params: { post: { body: body } }
           }.not_to change { user.posts.count }
 
           expect(response).to have_http_status(422)
@@ -129,7 +129,7 @@ RSpec.describe "/posts", type: :request do
         body = "あ" * 280
 
         expect {
-          post "/posts", params: { post: { body: body } }
+          post posts_path, params: { post: { body: body } }
         }.to change { user.posts.count }.by(1)
 
         expect(user.posts.last.body).to eq(body)
@@ -147,7 +147,7 @@ RSpec.describe "/posts", type: :request do
         home_bodies = Nokogiri::HTML5(response.body).css(".post-body").map(&:text)
 
         expect {
-          post "/posts", params: { post: { body: body } }
+          post posts_path, params: { post: { body: body } }
         }.not_to change { user.posts.count }
 
         expect(response).to have_http_status(422)
@@ -175,7 +175,7 @@ RSpec.describe "/posts", type: :request do
       end
 
       it "現在の本文と保存ボタンを表示し、キャンセルで保存済みの本文を表示する" do
-        get "/posts/#{own_post.id}/edit"
+        get edit_post_path(own_post)
 
         expect(response).to have_http_status(:ok)
         form = page.at_css("form[action='#{post_path(own_post)}']")
@@ -327,7 +327,7 @@ RSpec.describe "/posts", type: :request do
         user.posts.create!(body: "次に新しい投稿", created_at: 1.day.ago)
 
         expect {
-          delete "/posts/#{own_post.id}"
+          delete post_path(own_post)
         }.to change { user.posts.count }.by(-1)
 
         expect(Post.exists?(own_post.id)).to be(false)
@@ -344,7 +344,7 @@ RSpec.describe "/posts", type: :request do
       it "最後の自分のポストを削除しても、他のユーザーのポストを表示する" do
         other_post = other_user.posts.create!(body: "別ユーザーの投稿")
 
-        delete "/posts/#{own_post.id}"
+        delete post_path(own_post)
 
         expect(response).to have_http_status(:see_other)
         follow_redirect!
@@ -380,7 +380,7 @@ RSpec.describe "/posts", type: :request do
         other_post = other_user.posts.create!(body: "別ユーザーの投稿")
 
         expect {
-          delete "/posts/#{other_post.id}"
+          delete post_path(other_post)
         }.not_to change(Post, :count)
 
         expect(response).to have_http_status(:not_found)
@@ -388,7 +388,7 @@ RSpec.describe "/posts", type: :request do
 
       it "存在しないIDには404を返し、既存のポストを残す" do
         expect {
-          delete "/posts/0"
+          delete post_path(0)
         }.not_to change(Post, :count)
 
         expect(response).to have_http_status(:not_found)
@@ -396,10 +396,10 @@ RSpec.describe "/posts", type: :request do
 
       it "削除済みのIDには404を返し、他のポストを残す" do
         remaining_post = user.posts.create!(body: "残す投稿")
-        delete "/posts/#{own_post.id}"
+        delete post_path(own_post)
         expect(response).to have_http_status(:see_other)
 
-        delete "/posts/#{own_post.id}"
+        delete post_path(own_post)
 
         expect(response).to have_http_status(:not_found)
         expect(Post.exists?(remaining_post.id)).to be(true)

@@ -21,7 +21,7 @@ RSpec.describe "/?tab=following", type: :request do
   it "未ログインならログイン・登録案内を表示する" do
     current_user.posts.create!(body: "ログイン後に読めるポスト")
 
-    get "/?tab=following"
+    get root_path(tab: "following")
 
     expect(document.at_css("a[href='#{new_user_session_path}']").text).to eq("ログイン")
     expect(document.at_css("a[href='#{new_user_registration_path}']").text).to eq("サインアップ")
@@ -66,19 +66,19 @@ RSpec.describe "/?tab=following", type: :request do
 
       post user_follow_path(followed_user)
       expect(response).to have_http_status(:see_other)
-      get "/?tab=following"
+      get root_path(tab: "following")
       expect(post_bodies).to eq([ "自分のポスト", "フォロー前のポスト" ])
 
       delete user_follow_path(followed_user)
       expect(response).to have_http_status(:see_other)
-      get "/?tab=following"
+      get root_path(tab: "following")
       expect(post_bodies).to eq([ "自分のポスト" ])
     end
 
     it "対象が0件なら空の案内と投稿フォームを表示する" do
       other_user.posts.create!(body: "対象外のポスト")
 
-      get "/?tab=following"
+      get root_path(tab: "following")
 
       expect(post_bodies).to be_empty
       expect(document.text).to include("表示できるツイートはありません")
@@ -90,13 +90,13 @@ RSpec.describe "/?tab=following", type: :request do
       other_user.posts.create!(body: "対象外のポスト")
       35.times { |index| current_user.posts.create!(body: "自分のポスト#{index}") }
 
-      get "/?tab=following"
+      get root_path(tab: "following")
 
       expect(post_bodies.size).to eq(35)
       expect(pagination).to be_nil
 
       oldest_post = current_user.posts.create!(body: "最古のポスト", created_at: 1.day.ago)
-      get "/?tab=following"
+      get root_path(tab: "following")
 
       second_page = root_path(tab: "following", page: 2)
       root_path = pagination.at_css("a[rel='next']")["href"]
@@ -107,7 +107,7 @@ RSpec.describe "/?tab=following", type: :request do
       get root_path
       expect(post_bodies).to eq([ oldest_post.body ])
 
-      get second_page
+      get root_path(tab: "following", page: 2)
       expect(post_bodies).to eq([ oldest_post.body ])
       expect(pagination.at_css("[aria-current='page']").text).to eq("2")
       expect(pagination.at_css("a[rel='prev']")["href"]).to eq(root_path(tab: "following", page: 1))
@@ -123,7 +123,7 @@ RSpec.describe "/?tab=following", type: :request do
         current_user.posts.create!(body: "編集・削除できるポスト", created_at: 1.day.ago)
         current_user.outgoing_follows.create!(followed: followed_user)
         35.times { |index| followed_user.posts.create!(body: "フォロー先のポスト#{index}") }
-        get "/?page=2&tab=following"
+        get root_path(page: 2, tab: "following")
       end
 
       it "投稿するとフォロー中の1ページ目に戻る" do

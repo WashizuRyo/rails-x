@@ -6,7 +6,7 @@ RSpec.describe "/users/:id", type: :request do
   let(:page) { Nokogiri::HTML5(response.body) }
 
   it "未ログインの場合はログイン画面へ移動する" do
-    get "/users/#{user.id}"
+    get user_path(user)
 
     expect(response).to redirect_to(new_user_session_path)
   end
@@ -24,7 +24,7 @@ RSpec.describe "/users/:id", type: :request do
       other_user.posts.create!(body: "以前のポスト", created_at: 2.days.ago)
       user.posts.create!(body: "自分のポスト")
 
-      get "/users/#{other_user.id}"
+      get user_path(other_user)
 
       expect(response).to have_http_status(:ok)
       expect(page.at_css("h1").text).to eq("ユーザ ##{other_user.id}")
@@ -43,7 +43,7 @@ RSpec.describe "/users/:id", type: :request do
     it "自分のポストが0件でも個別ページを表示する" do
       other_user.posts.create!(body: "他のユーザーのポスト")
 
-      get "/users/#{user.id}"
+      get user_path(user)
 
       expect(response).to have_http_status(:ok)
       expect(page.at_css("h1").text).to eq("ユーザ ##{user.id}")
@@ -52,22 +52,22 @@ RSpec.describe "/users/:id", type: :request do
     end
 
     it "存在しないユーザーには404を返す" do
-      get "/users/#{User.maximum(:id) + 1}"
+      get user_path(User.maximum(:id) + 1)
 
       expect(response).to have_http_status(:not_found)
     end
 
     it "数値IDの末尾に文字が付いたURLには404を返す" do
-      get "/users/#{user.id}xyz"
+      user_path = "/users/#{user.id}xyz"
+      get user_path
 
       expect(response).to have_http_status(:not_found)
     end
 
     context "自分のポストを操作する場合" do
       let!(:own_post) { user.posts.create!(body: "元の本文") }
-      let(:profile_path) { "/users/#{user.id}" }
 
-      before { get profile_path }
+      before { get user_path(user) }
 
       it "個別ページから編集を始め、キャンセルすると元の本文がある個別ページに戻る" do
         edit_link = page.css("article a").find { |link| link.text == "編集" }
@@ -78,7 +78,7 @@ RSpec.describe "/users/:id", type: :request do
         edit_page = Nokogiri::HTML5(response.body)
         cancel_link = edit_page.css("a").find { |link| link.text == "キャンセル" }
         user_path = cancel_link["href"]
-        expect(user_path).to eq(profile_path)
+        expect(user_path).to eq(user_path(user))
         get user_path
 
         expect(Nokogiri::HTML5(response.body).at_css(".post-body").text).to eq("元の本文")
@@ -97,12 +97,12 @@ RSpec.describe "/users/:id", type: :request do
         expect(response).to have_http_status(422)
         error_page = Nokogiri::HTML5(response.body)
         expect(error_page.at_css("#post-body-errors").text).to include("本文を入力してください")
-        expect(error_page.at_css("a[href='#{profile_path}']").text).to eq("キャンセル")
+        expect(error_page.at_css("a[href='#{user_path(user)}']").text).to eq("キャンセル")
         post_path = error_page.at_css("main form")["action"]
         post post_path, params: { _method: "patch", post: { body: "変更後の本文" } }
 
         expect(response).to have_http_status(:see_other)
-        expect(response).to redirect_to(profile_path)
+        expect(response).to redirect_to(user_path(user))
         follow_redirect!
         expect(Nokogiri::HTML5(response.body).at_css(".post-body").text).to eq("変更後の本文")
       end
@@ -118,7 +118,7 @@ RSpec.describe "/users/:id", type: :request do
         post post_path, params: { _method: form.at_css("input[name='_method']")["value"] }
 
         expect(response).to have_http_status(:see_other)
-        expect(response).to redirect_to(profile_path)
+        expect(response).to redirect_to(user_path(user))
         follow_redirect!
         updated_page = Nokogiri::HTML5(response.body)
         expect(updated_page.text).to include("まだ投稿がありません")
