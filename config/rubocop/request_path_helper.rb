@@ -40,16 +40,10 @@ module RuboCop
         end
 
         def external_dependency_checksum
-          Digest::SHA256.hexdigest(load_path_helpers.sort.join("\n"))
+          Digest::SHA256.hexdigest(self.class.load_path_helpers.sort.join("\n"))
         end
 
-        private
-
-        def path_helpers
-          @path_helpers ||= load_path_helpers
-        end
-
-        def load_path_helpers
+        def self.load_path_helpers
           require_relative "../application"
 
           application = ::Rails.application
@@ -59,10 +53,22 @@ module RuboCop
             require_relative "../environment"
           end
 
-          unless application.reload_routes_unless_loaded
-            application.routes_reloader.execute_if_updated
+          if application.reload_routes_unless_loaded || application.routes_reloader.execute_if_updated
+            @route_syntax_error = nil
           end
+          # Keep reporting the error until a successful reload restores the route set.
+          raise RuboCop::Error, @route_syntax_error if @route_syntax_error
+
           application.routes.named_routes.helper_names.grep(/_path\z/).map(&:to_sym).to_set
+        rescue SyntaxError => error
+          @route_syntax_error = error.message
+          raise RuboCop::Error, @route_syntax_error
+        end
+
+        private
+
+        def path_helpers
+          @path_helpers ||= self.class.load_path_helpers
         end
       end
     end
