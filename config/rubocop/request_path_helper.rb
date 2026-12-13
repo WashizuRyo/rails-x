@@ -1,4 +1,5 @@
 require "digest"
+require "securerandom"
 require "set"
 
 module RuboCop
@@ -42,9 +43,15 @@ module RuboCop
 
         def path_helpers
           @path_helpers ||= begin
-            require_relative "../environment"
+            require_relative "../application"
 
             application = ::Rails.application
+            unless application.initialized?
+              # Parallel RuboCop workers must not share Rails' local secret file.
+              application.config.secret_key_base = SecureRandom.hex(64)
+              require_relative "../environment"
+            end
+
             application.reload_routes_unless_loaded
             application.routes.named_routes.helper_names.grep(/_path\z/).map(&:to_sym).to_set
           end
