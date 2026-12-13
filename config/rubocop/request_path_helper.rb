@@ -1,0 +1,55 @@
+require "digest"
+require "set"
+
+module RuboCop
+  module Cop
+    module RailsX
+      # Pass a Rails path helper or a value named after one to request methods.
+      #
+      # Allowed:
+      #   get user_path(user)
+      #   user_path = "/users/#{user.id}xyz"
+      #   get user_path
+      #
+      # Offenses:
+      #   get "/users/#{user.id}"
+      #   profile_path = user_path(user)
+      #   get profile_path
+      class RequestPathHelper < Base
+        MSG = "Use a Rails path helper or a variable with the same name for `%<method>s`."
+        RESTRICT_ON_SEND = %i[get post patch put delete head options].freeze
+
+        def on_send(node)
+          return unless node.receiver.nil? || node.receiver.self_type?
+
+          path = node.first_argument
+          return unless path
+
+          name = case path.type
+          when :send, :csend then path.method_name
+          when :lvar then path.children.first
+          end
+          return if path_helpers.include?(name)
+
+          add_offense(path, message: format(MSG, method: node.method_name))
+        end
+
+        def external_dependency_checksum
+          Digest::SHA256.hexdigest(path_helpers.sort.join("\n"))
+        end
+
+        private
+
+        def path_helpers
+          @path_helpers ||= begin
+            require_relative "../environment"
+
+            application = ::Rails.application
+            application.reload_routes_unless_loaded
+            application.routes.named_routes.helper_names.grep(/_path\z/).map(&:to_sym).to_set
+          end
+        end
+      end
+    end
+  end
+end

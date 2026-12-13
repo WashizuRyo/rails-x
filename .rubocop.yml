@@ -1,8 +1,16 @@
 # Omakase Ruby styling for Rails
 inherit_gem: { rubocop-rails-omakase: rubocop.yml }
 
+require:
+  - ./config/rubocop/request_path_helper.rb
+
 plugins:
   - rubocop-erb
+
+RailsX/RequestPathHelper:
+  Enabled: true
+  Include:
+    - 'spec/requests/**/*_spec.rb'
 
 # Overwrite or add rules to create your own house style
 #
