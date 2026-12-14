@@ -11,7 +11,7 @@ RSpec.describe Like, type: :model do
 
       post_record.delete
 
-      expect(described_class.exists?(like.id)).to be(false)
+      expect(described_class).not_to exist(like.id)
     end
 
     it "ユーザーを削除すると、そのユーザーが付けたいいねだけが削除される" do
@@ -20,8 +20,8 @@ RSpec.describe Like, type: :model do
 
       liker.delete
 
-      expect(described_class.exists?(like.id)).to be(false)
-      expect(described_class.exists?(author_like.id)).to be(true)
+      expect(described_class).not_to exist(like.id)
+      expect(described_class).to exist(author_like.id)
     end
   end
 

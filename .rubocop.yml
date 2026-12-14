@@ -17,14 +17,6 @@ RailsX/RequestSpecStructure:
   Enabled: true
   Include:
     - 'spec/requests/**/*_spec.rb'
-  # Remove each exclusion once its endpoint groups follow the request spec structure.
-  Exclude:
-    - 'spec/requests/authentication_spec.rb'
-    - 'spec/requests/following_timeline_spec.rb'
-    - 'spec/requests/home_spec.rb'
-    - 'spec/requests/likes_spec.rb'
-    - 'spec/requests/posts_spec.rb'
-    - 'spec/requests/users_spec.rb'
 
 # Overwrite or add rules to create your own house style
 #

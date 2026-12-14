@@ -1,76 +1,76 @@
 require "rails_helper"
 
-RSpec.describe "/users/:id", type: :request do
+RSpec.describe "ユーザ", type: :request do
   let(:user) { User.create!(email: "author@example.com", password: "password123") }
   let(:other_user) { User.create!(email: "other@example.com", password: "password123") }
-  let(:page) { Nokogiri::HTML5(response.body) }
 
-  it "未ログインの場合はログイン画面へ移動する" do
-    get user_path(user)
-
-    expect(response).to redirect_to(new_user_session_path)
-  end
-
-  context "ログイン済みの場合" do
-    before do
-      post user_session_path, params: { user: { email: user.email, password: "password123" } }
-    end
-
-    it "他のユーザーのポストだけを日時とIDの降順で表示する" do
-      same_time = 1.day.ago
-      other_user.posts.create!(body: "同時刻の古いポスト", created_at: same_time)
-      other_user.posts.create!(body: "編集前の本文", created_at: same_time).update!(body: "編集後の本文")
-      other_user.posts.create!(body: "最新のポスト")
-      other_user.posts.create!(body: "以前のポスト", created_at: 2.days.ago)
-      user.posts.create!(body: "自分のポスト")
-
-      get user_path(other_user)
-
-      expect(response).to have_http_status(:ok)
-      expect(page.at_css("h1").text).to eq("ユーザ ##{other_user.id}")
-      expect(page.text).not_to include(user.email, other_user.email)
-      expect(page.css(".post-body").map(&:text)).to eq([
-        "最新のポスト", "編集後の本文", "同時刻の古いポスト", "以前のポスト"
-      ])
-      author_links = page.css("article a[href='#{user_path(other_user)}']")
-      expect(author_links.map(&:text)).to eq([ "ユーザ ##{other_user.id}" ] * 4)
-      edited_posts = page.css("article").select { |article| article.text.include?("編集済み") }
-      expect(edited_posts.map { |article| article.at_css(".post-body").text }).to eq([ "編集後の本文" ])
-      expect(page.css("article a").map(&:text)).not_to include("編集")
-      expect(page.css("article .post-actions form")).to be_empty
-    end
-
-    it "自分のポストが0件でも個別ページを表示する" do
-      other_user.posts.create!(body: "他のユーザーのポスト")
-
+  describe "GET /users/:id" do
+    it "未ログインの場合はログイン画面へ移動する" do
       get user_path(user)
 
-      expect(response).to have_http_status(:ok)
-      expect(page.at_css("h1").text).to eq("ユーザ ##{user.id}")
-      expect(page.text).to include("まだ投稿がありません")
-      expect(page.css(".post-body")).to be_empty
+      expect(response).to redirect_to(new_user_session_path)
     end
 
-    it "存在しないユーザーには404を返す" do
-      get user_path(User.maximum(:id) + 1)
+    context "ログイン済みの場合" do
+      before do
+        post user_session_path, params: { user: { email: user.email, password: "password123" } }
+      end
 
-      expect(response).to have_http_status(:not_found)
-    end
+      it "閲覧対象のユーザーのポストだけを日時とIDの降順で表示する" do
+        same_time = 1.day.ago
+        other_user.posts.create!(body: "同時刻の古いポスト", created_at: same_time)
+        other_user.posts.create!(body: "編集前の本文", created_at: same_time).update!(body: "編集後の本文")
+        other_user.posts.create!(body: "最新のポスト")
+        other_user.posts.create!(body: "以前のポスト", created_at: 2.days.ago)
+        user.posts.create!(body: "自分のポスト")
 
-    it "数値IDの末尾に文字が付いたURLには404を返す" do
-      user_path = "/users/#{user.id}xyz"
-      get user_path
+        get user_path(other_user)
 
-      expect(response).to have_http_status(:not_found)
-    end
+        page = Nokogiri::HTML5(response.body)
+        expect(response).to have_http_status(:ok)
+        expect(page.at_css("h1").text).to eq("ユーザ ##{other_user.id}")
+        expect(page.text).not_to include(user.email, other_user.email)
+        expect(page.css(".post-body").map(&:text)).to eq([
+          "最新のポスト", "編集後の本文", "同時刻の古いポスト", "以前のポスト"
+        ])
+        author_links = page.css("article a[href='#{user_path(other_user)}']")
+        expect(author_links.map(&:text)).to eq([ "ユーザ ##{other_user.id}" ] * 4)
+        edited_posts = page.css("article").select { |article| article.text.include?("編集済み") }
+        expect(edited_posts.map { |article| article.at_css(".post-body").text }).to eq([ "編集後の本文" ])
+        expect(page.css("article a").map(&:text)).not_to include("編集")
+        expect(page.css("article .post-actions form")).to be_empty
+      end
 
-    context "自分のポストを操作する場合" do
-      let!(:own_post) { user.posts.create!(body: "元の本文") }
+      it "自分のポストが0件なら、まだ投稿がないことを表示する" do
+        other_user.posts.create!(body: "他のユーザーのポスト")
 
-      before { get user_path(user) }
+        get user_path(user)
 
-      it "個別ページから編集を始め、キャンセルすると元の本文がある個別ページに戻る" do
-        edit_link = page.css("article a").find { |link| link.text == "編集" }
+        page = Nokogiri::HTML5(response.body)
+        expect(response).to have_http_status(:ok)
+        expect(page.at_css("h1").text).to eq("ユーザ ##{user.id}")
+        expect(page.text).to include("まだ投稿がありません")
+        expect(page.css(".post-body")).to be_empty
+      end
+
+      it "存在しないユーザーには404を返す" do
+        get user_path(User.maximum(:id) + 1)
+
+        expect(response).to have_http_status(:not_found)
+      end
+
+      it "数値IDの末尾に文字が付いたURLには404を返す" do
+        user_path = "#{user_path(user)}xyz"
+        get user_path
+
+        expect(response).to have_http_status(:not_found)
+      end
+
+      it "編集をキャンセルすると元のページに戻り、変更前の本文を表示する" do
+        user.posts.create!(body: "元の本文")
+        get user_path(user)
+
+        edit_link = Nokogiri::HTML5(response.body).css("article a").find { |link| link.text == "編集" }
         expect(edit_link).to be_present
         edit_post_path = edit_link["href"]
         get edit_post_path
@@ -84,8 +84,11 @@ RSpec.describe "/users/:id", type: :request do
         expect(Nokogiri::HTML5(response.body).at_css(".post-body").text).to eq("元の本文")
       end
 
-      it "個別ページから始めた編集では、入力エラー後に保存しても個別ページに戻る" do
-        edit_link = page.css("article a").find { |link| link.text == "編集" }
+      it "編集時に入力エラーが出ても、修正して保存すると元のページに戻る" do
+        user.posts.create!(body: "元の本文")
+        get user_path(user)
+
+        edit_link = Nokogiri::HTML5(response.body).css("article a").find { |link| link.text == "編集" }
         expect(edit_link).to be_present
         edit_post_path = edit_link["href"]
         get edit_post_path
@@ -107,9 +110,12 @@ RSpec.describe "/users/:id", type: :request do
         expect(Nokogiri::HTML5(response.body).at_css(".post-body").text).to eq("変更後の本文")
       end
 
-      it "個別ページで最後のポストを削除すると、同じページに0件のメッセージを表示する" do
+      it "最後のポストを削除すると、同じページに0件のメッセージを表示する" do
+        user.posts.create!(body: "元の本文")
+        get user_path(user)
+
         other_user.posts.create!(body: "他のユーザーのポスト")
-        form = page.at_css("article .post-actions form")
+        form = Nokogiri::HTML5(response.body).at_css("article .post-actions form")
         expect(form).to be_present
         expect(form["data-turbo-confirm"]).to eq("このポストを削除しますか？")
         expect(form.at_css("button").text).to eq("削除")

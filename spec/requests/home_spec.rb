@@ -5,68 +5,100 @@ RSpec.describe "/", type: :request do
   let(:other_user) { User.create!(email: "other@example.com", password: "password123") }
   let(:page) { Nokogiri::HTML5(response.body) }
 
-  context "未ログインの場合" do
-    it "ログインとサインアップの案内を表示し、フォームやポストを表示しない" do
-      user.posts.create!(body: "ログインすると読める投稿")
+  describe "GET /" do
+    context "未ログインの場合" do
+      it "ログインとサインアップの案内を表示し、フォームやポストを表示しない" do
+        user.posts.create!(body: "ログインすると読める投稿")
 
-      get root_path
+        get root_path
 
-      expect(page.at_css("textarea")).to be_nil
-      expect(page.at_css("main > section")).to be_nil
-      expect(page.at_css(".post-body")).to be_nil
-      expect(page.at_css("a[href='#{new_user_session_path}']").text).to eq("ログイン")
-      expect(page.at_css("a[href='#{new_user_registration_path}']").text).to eq("サインアップ")
-    end
-  end
-
-  context "ログイン済みの場合" do
-    before do
-      post user_session_path, params: { user: { email: user.email, password: "password123" } }
+        expect(page.at_css("textarea")).to be_nil
+        expect(page.at_css("main > section")).to be_nil
+        expect(page.at_css(".post-body")).to be_nil
+        expect(page.at_css("a[href='#{new_user_session_path}']").text).to eq("ログイン")
+        expect(page.at_css("a[href='#{new_user_registration_path}']").text).to eq("サインアップ")
+      end
     end
 
-    it "全ユーザーのポストを日時とIDの降順で、投稿者の個別ページへのリンク付きで表示する" do
-      same_time = 1.day.ago
-      other_user.posts.create!(body: "同時刻の別ユーザーの投稿", created_at: same_time)
-      user.posts.create!(body: "同時刻の自分の投稿", created_at: same_time)
-      other_user.posts.create!(body: "最新の投稿")
-      user.posts.create!(body: "以前の投稿", created_at: 2.days.ago)
+    context "ログイン済みの場合" do
+      before do
+        post user_session_path, params: { user: { email: user.email, password: "password123" } }
+      end
 
-      get root_path
+      it "全ユーザーのポストを日時とIDの降順で、投稿者の個別ページへのリンク付きで表示する" do
+        same_time = 1.day.ago
+        other_user.posts.create!(body: "同時刻の別ユーザーの投稿", created_at: same_time)
+        user.posts.create!(body: "同時刻の自分の投稿", created_at: same_time)
+        other_user.posts.create!(body: "最新の投稿")
+        user.posts.create!(body: "以前の投稿", created_at: 2.days.ago)
 
-      timeline = page.at_css("main > section")
-      expect(timeline).to be_present
-      expect(page.at_css("form[action='#{posts_path(page: 1)}'] ~ section")).to eq(timeline)
-      expect(timeline.css(".post-body").map(&:text)).to eq([
-        "最新の投稿", "同時刻の自分の投稿", "同時刻の別ユーザーの投稿", "以前の投稿"
-      ])
-      expect(timeline.text).not_to include(user.email)
-      expect(timeline.text).not_to include(other_user.email)
-      expect(timeline.css("article").map { |article| article.at_css("a[href^='/users/']")&.[]("href") }).to eq([
-        "/users/#{other_user.id}", "/users/#{user.id}", "/users/#{other_user.id}", "/users/#{user.id}"
-      ])
-      expect(timeline.css("a[href^='/users/']").map(&:text)).to eq([
-        "ユーザ ##{other_user.id}", "ユーザ ##{user.id}", "ユーザ ##{other_user.id}", "ユーザ ##{user.id}"
-      ])
-    end
+        get root_path
 
-    it "すべてのタブでポストが0件なら空の案内と投稿フォームを表示する" do
-      get root_path
+        timeline = page.at_css("main > section")
+        expect(timeline).to be_present
+        expect(page.at_css("form[action='#{posts_path(page: 1)}'] ~ section")).to eq(timeline)
+        expect(timeline.css(".post-body").map(&:text)).to eq([
+          "最新の投稿", "同時刻の自分の投稿", "同時刻の別ユーザーの投稿", "以前の投稿"
+        ])
+        expect(timeline.text).not_to include(user.email)
+        expect(timeline.text).not_to include(other_user.email)
+        expect(timeline.css("article").map { |article| article.at_css("a[href^='/users/']")&.[]("href") }).to eq([
+          "/users/#{other_user.id}", "/users/#{user.id}", "/users/#{other_user.id}", "/users/#{user.id}"
+        ])
+        expect(timeline.css("a[href^='/users/']").map(&:text)).to eq([
+          "ユーザ ##{other_user.id}", "ユーザ ##{user.id}", "ユーザ ##{other_user.id}", "ユーザ ##{user.id}"
+        ])
+      end
 
-      expect(page.at_css(".timeline-tabs [aria-current='page']")&.text).to eq("すべて")
-      expect(page.text).to include("表示できるツイートはありません")
-      expect(page.at_css("form[action='#{posts_path(page: 1)}'] textarea")).to be_present
-    end
+      it "自分のポストにだけ編集リンクを表示する" do
+        own_post = user.posts.create!(body: "元の本文", created_at: 1.year.ago)
+        own_newer_post = user.posts.create!(body: "新しい自分の投稿")
+        other_user.posts.create!(body: "別ユーザーの投稿")
 
-    it "ポストが0件でもログイン表示の横に自分のページへのリンクを表示する" do
-      get root_path
+        get root_path
 
-      link = page.at_css("p a[href='/users/#{user.id}']")
-      expect(link&.text).to eq("自分のページ")
-      expect(link.parent.text).to include(user.email)
-    end
+        articles = page.css("main > section article")
+        edit_links = articles.css(".post-actions a")
+        expect(edit_links.map(&:text)).to eq([ "編集", "編集" ])
+        expect(edit_links.map { |link| link["href"] }).to eq([
+          edit_post_path(own_newer_post, page: 1), edit_post_path(own_post, page: 1)
+        ])
+      end
 
-    describe "ホームのページネーション" do
-      let(:pagination_selector) { "nav[aria-label='ポスト一覧のページネーション']" }
+      it "自分のポストすべてにだけ確認付きの削除フォームを表示する" do
+        own_post = user.posts.create!(body: "削除する投稿")
+        own_older_post = user.posts.create!(body: "以前の投稿", created_at: 1.day.ago)
+        other_user.posts.create!(body: "別ユーザーの投稿")
+
+        get root_path
+
+        forms = page.css("main > section .post-actions form")
+        expect(forms.map { |form| form["action"] }).to eq([
+          post_path(own_post, page: 1), post_path(own_older_post, page: 1)
+        ])
+        forms.each do |form|
+          expect(form["method"]).to eq("post")
+          expect(form.at_css('input[name="_method"]')["value"]).to eq("delete")
+          expect(form["data-turbo-confirm"]).to eq("このポストを削除しますか？")
+          expect(form.at_css('button[type="submit"]').text).to eq("削除")
+        end
+      end
+
+      it "ポストが0件なら空の案内と投稿フォームを表示する" do
+        get root_path
+
+        expect(page.at_css(".timeline-tabs [aria-current='page']")&.text).to eq("すべて")
+        expect(page.text).to include("表示できるツイートはありません")
+        expect(page.at_css("form[action='#{posts_path(page: 1)}'] textarea")).to be_present
+      end
+
+      it "ポストが0件でもログイン表示の横に自分のページへのリンクを表示する" do
+        get root_path
+
+        link = page.at_css("p a[href='/users/#{user.id}']")
+        expect(link&.text).to eq("自分のページ")
+        expect(link.parent.text).to include(user.email)
+      end
 
       it "36件のポストを1ページ目に35件、2ページ目に1件表示する" do
         36.times { |index| user.posts.create!(body: "ポスト#{index}") }
@@ -81,17 +113,17 @@ RSpec.describe "/", type: :request do
       end
 
       it "0件と35件ではページネーションを表示しない" do
-        get root_path(page: 99)
+        get root_path
 
         empty_page = Nokogiri::HTML5(response.body)
         expect(empty_page.css(".post-body")).to be_empty
-        expect(empty_page.at_css(pagination_selector)).to be_nil
+        expect(empty_page.at_css("nav[aria-label='ポスト一覧のページネーション']")).to be_nil
 
         35.times { |index| user.posts.create!(body: "ポスト#{index}") }
         get root_path
 
         expect(page.css(".post-body").size).to eq(35)
-        expect(page.at_css(pagination_selector)).to be_nil
+        expect(page.at_css("nav[aria-label='ポスト一覧のページネーション']")).to be_nil
       end
 
       it "現在ページと省略記号を表示し、移動できるページへのリンクを表示する" do
@@ -99,12 +131,12 @@ RSpec.describe "/", type: :request do
 
         get root_path(page: 1)
 
-        first_navigation = Nokogiri::HTML5(response.body).at_css(pagination_selector)
+        first_navigation = Nokogiri::HTML5(response.body).at_css("nav[aria-label='ポスト一覧のページネーション']")
         expect(first_navigation.css("a").map(&:text)).not_to include("前へ")
 
         get root_path(page: 6)
 
-        navigation = Nokogiri::HTML5(response.body).at_css("main > section + #{pagination_selector}")
+        navigation = Nokogiri::HTML5(response.body).at_css("main > section + nav[aria-label='ポスト一覧のページネーション']")
         expect(navigation.at_css("[aria-current='page']").text).to eq("6")
         expect(navigation.css("span[aria-hidden='true']").map(&:text)).to include("…")
         expect(navigation.at_css("a[rel='prev']")["href"]).to eq(root_path(page: 5))
@@ -114,7 +146,7 @@ RSpec.describe "/", type: :request do
 
         get root_path(page: 11)
 
-        expect(page.at_css(pagination_selector).css("a").map(&:text)).not_to include("次へ")
+        expect(page.at_css("nav[aria-label='ポスト一覧のページネーション']").css("a").map(&:text)).not_to include("次へ")
       end
     end
   end

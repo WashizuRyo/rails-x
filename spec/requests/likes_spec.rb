@@ -8,136 +8,137 @@ RSpec.describe "ポストのいいね", type: :request do
     post user_session_path, params: { user: { email: account.email, password: "password123" } }
   end
 
-  def like_form(target_post)
-    Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{target_post.id}/like']")
-  end
-
-  describe "/" do
+  describe "GET /" do
     before { sign_in_as(user) }
 
-    describe "いいねの追加・解除" do
-      context "他のユーザーのポスト" do
-        let!(:other_user_post) { other_user.posts.create!(body: "いいねするポスト") }
+    context "他のユーザーのポスト" do
+      let!(:other_user_post) { other_user.posts.create!(body: "いいねするポスト") }
 
-        it "いいねを付けると、件数が1件増える" do
-          get root_path
-          expect(like_form(other_user_post).at_css("button")["aria-pressed"]).to eq("false")
-          expect(like_form(other_user_post).at_css("button").text.strip).to eq("♡ 0")
+      it "いいねを付けると、件数が1件増える" do
+        get root_path
+        form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{other_user_post.id}/like']")
+        expect(form.at_css("button")["aria-pressed"]).to eq("false")
+        expect(form.at_css("button").text.strip).to eq("♡ 0")
 
-          post_like_path = like_form(other_user_post)["action"]
-          post post_like_path
+        post_like_path = form["action"]
+        post post_like_path
 
-          expect(response).to have_http_status(:see_other)
-          follow_redirect!
-          expect(like_form(other_user_post).at_css("button")["aria-pressed"]).to eq("true")
-          expect(like_form(other_user_post).at_css("button").text.strip).to eq("♥ 1")
-        end
-
-        it "いいねを取り消すと、件数が1件減る" do
-          Like.create!(post: other_user_post, user: user)
-          get root_path
-          expect(like_form(other_user_post).at_css("button")["aria-pressed"]).to eq("true")
-          expect(like_form(other_user_post).at_css("button").text.strip).to eq("♥ 1")
-
-          post_like_path = like_form(other_user_post)["action"]
-          post post_like_path, params: { _method: like_form(other_user_post).at_css("input[name='_method']")["value"] }
-
-          expect(response).to have_http_status(:see_other)
-          follow_redirect!
-          expect(like_form(other_user_post).at_css("button")["aria-pressed"]).to eq("false")
-          expect(like_form(other_user_post).at_css("button").text.strip).to eq("♡ 0")
-        end
+        expect(response).to have_http_status(:see_other)
+        follow_redirect!
+        form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{other_user_post.id}/like']")
+        expect(form.at_css("button")["aria-pressed"]).to eq("true")
+        expect(form.at_css("button").text.strip).to eq("♥ 1")
       end
 
-      context "自分のポスト" do
-        let!(:user_post) { user.posts.create!(body: "いいねするポスト") }
+      it "いいねを取り消すと、件数が1件減る" do
+        Like.create!(post: other_user_post, user: user)
+        get root_path
+        form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{other_user_post.id}/like']")
+        expect(form.at_css("button")["aria-pressed"]).to eq("true")
+        expect(form.at_css("button").text.strip).to eq("♥ 1")
 
-        it "いいねを付けると、件数が1件増える" do
-          get root_path
-          expect(like_form(user_post).at_css("button")["aria-pressed"]).to eq("false")
-          expect(like_form(user_post).at_css("button").text.strip).to eq("♡ 0")
+        post_like_path = form["action"]
+        post post_like_path, params: { _method: form.at_css("input[name='_method']")["value"] }
 
-          post_like_path = like_form(user_post)["action"]
-          post post_like_path
-
-          expect(response).to have_http_status(:see_other)
-          follow_redirect!
-          expect(like_form(user_post).at_css("button")["aria-pressed"]).to eq("true")
-          expect(like_form(user_post).at_css("button").text.strip).to eq("♥ 1")
-        end
-
-        it "いいねを取り消すと、件数が1件減る" do
-          Like.create!(post: user_post, user: user)
-          get root_path
-          expect(like_form(user_post).at_css("button")["aria-pressed"]).to eq("true")
-          expect(like_form(user_post).at_css("button").text.strip).to eq("♥ 1")
-
-          post_like_path = like_form(user_post)["action"]
-          post post_like_path, params: { _method: like_form(user_post).at_css("input[name='_method']")["value"] }
-
-          expect(response).to have_http_status(:see_other)
-          follow_redirect!
-          expect(like_form(user_post).at_css("button")["aria-pressed"]).to eq("false")
-          expect(like_form(user_post).at_css("button").text.strip).to eq("♡ 0")
-        end
+        expect(response).to have_http_status(:see_other)
+        follow_redirect!
+        form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{other_user_post.id}/like']")
+        expect(form.at_css("button")["aria-pressed"]).to eq("false")
+        expect(form.at_css("button").text.strip).to eq("♡ 0")
       end
     end
 
-    describe "いいね操作後のリダイレクト" do
-      let(:other_user_post) { other_user.posts.create!(body: "いいねするポスト") }
+    context "自分のポスト" do
+      let!(:user_post) { user.posts.create!(body: "いいねするポスト") }
+
+      it "いいねを付けると、件数が1件増える" do
+        get root_path
+        form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{user_post.id}/like']")
+        expect(form.at_css("button")["aria-pressed"]).to eq("false")
+        expect(form.at_css("button").text.strip).to eq("♡ 0")
+
+        post_like_path = form["action"]
+        post post_like_path
+
+        expect(response).to have_http_status(:see_other)
+        follow_redirect!
+        form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{user_post.id}/like']")
+        expect(form.at_css("button")["aria-pressed"]).to eq("true")
+        expect(form.at_css("button").text.strip).to eq("♥ 1")
+      end
+
+      it "いいねを取り消すと、件数が1件減る" do
+        Like.create!(post: user_post, user: user)
+        get root_path
+        form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{user_post.id}/like']")
+        expect(form.at_css("button")["aria-pressed"]).to eq("true")
+        expect(form.at_css("button").text.strip).to eq("♥ 1")
+
+        post_like_path = form["action"]
+        post post_like_path, params: { _method: form.at_css("input[name='_method']")["value"] }
+
+        expect(response).to have_http_status(:see_other)
+        follow_redirect!
+        form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{user_post.id}/like']")
+        expect(form.at_css("button")["aria-pressed"]).to eq("false")
+        expect(form.at_css("button").text.strip).to eq("♡ 0")
+      end
+    end
+
+    context "いいね操作後のリダイレクト" do
+      let!(:other_user_post) { other_user.posts.create!(body: "いいねするポスト") }
 
       before do
-        other_user_post
         35.times { user.posts.create!(body: "新しいポスト") }
       end
 
-      context "GET /?page=2" do
-        it "いいねを付けても同じページに戻る" do
-          get root_path(page: 2)
+      it "2ページ目でいいねを付けると同じページに戻る" do
+        get root_path(page: 2)
 
-          post_like_path = like_form(other_user_post)["action"]
-          post post_like_path
+        form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{other_user_post.id}/like']")
+        post_like_path = form["action"]
+        post post_like_path
 
-          expect(response).to redirect_to("/?page=2")
-        end
-
-        it "いいねを取り消しても同じページに戻る" do
-          Like.create!(post: other_user_post, user: user)
-          get root_path(page: 2)
-
-          post_like_path = like_form(other_user_post)["action"]
-          post post_like_path, params: { _method: like_form(other_user_post).at_css("input[name='_method']")["value"] }
-
-          expect(response).to redirect_to("/?page=2")
-        end
+        expect(response).to redirect_to("/?page=2")
       end
 
-      context "GET /?page=2&tab=following" do
-        before { post user_follow_path(other_user) }
+      it "2ページ目でいいねを取り消すと同じページに戻る" do
+        Like.create!(post: other_user_post, user: user)
+        get root_path(page: 2)
 
-        it "いいねを付けても同じタブとページに戻る" do
-          get root_path(page: 2, tab: "following")
+        form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{other_user_post.id}/like']")
+        post_like_path = form["action"]
+        post post_like_path, params: { _method: form.at_css("input[name='_method']")["value"] }
 
-          post_like_path = like_form(other_user_post)["action"]
-          post post_like_path
+        expect(response).to redirect_to("/?page=2")
+      end
 
-          expect(response).to redirect_to("/?page=2&tab=following")
-        end
+      it "フォロー中タブの2ページ目でいいねを付けると同じタブとページに戻る" do
+        post user_follow_path(other_user)
+        get root_path(page: 2, tab: "following")
 
-        it "いいねを取り消しても同じタブとページに戻る" do
-          Like.create!(post: other_user_post, user: user)
-          get root_path(page: 2, tab: "following")
+        form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{other_user_post.id}/like']")
+        post_like_path = form["action"]
+        post post_like_path
 
-          post_like_path = like_form(other_user_post)["action"]
-          post post_like_path, params: { _method: like_form(other_user_post).at_css("input[name='_method']")["value"] }
+        expect(response).to redirect_to("/?page=2&tab=following")
+      end
 
-          expect(response).to redirect_to("/?page=2&tab=following")
-        end
+      it "フォロー中タブの2ページ目でいいねを取り消すと同じタブとページに戻る" do
+        post user_follow_path(other_user)
+        Like.create!(post: other_user_post, user: user)
+        get root_path(page: 2, tab: "following")
+
+        form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{other_user_post.id}/like']")
+        post_like_path = form["action"]
+        post post_like_path, params: { _method: form.at_css("input[name='_method']")["value"] }
+
+        expect(response).to redirect_to("/?page=2&tab=following")
       end
     end
   end
 
-  describe "/users/:id" do
+  describe "GET /users/:id" do
     before { sign_in_as(user) }
 
     context "他のユーザーのポスト" do
@@ -145,33 +146,37 @@ RSpec.describe "ポストのいいね", type: :request do
 
       it "いいねを付けると、元のページに戻り件数が1件増える" do
         get user_path(other_user)
-        expect(like_form(other_user_post).at_css("button")["aria-pressed"]).to eq("false")
-        expect(like_form(other_user_post).at_css("button").text.strip).to eq("♡ 0")
+        form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{other_user_post.id}/like']")
+        expect(form.at_css("button")["aria-pressed"]).to eq("false")
+        expect(form.at_css("button").text.strip).to eq("♡ 0")
 
-        post_like_path = like_form(other_user_post)["action"]
+        post_like_path = form["action"]
         post post_like_path
 
         expect(response).to have_http_status(:see_other)
         expect(response).to redirect_to("/users/#{other_user.id}")
         follow_redirect!
-        expect(like_form(other_user_post).at_css("button")["aria-pressed"]).to eq("true")
-        expect(like_form(other_user_post).at_css("button").text.strip).to eq("♥ 1")
+        form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{other_user_post.id}/like']")
+        expect(form.at_css("button")["aria-pressed"]).to eq("true")
+        expect(form.at_css("button").text.strip).to eq("♥ 1")
       end
 
       it "いいねを取り消すと、元のページに戻り件数が1件減る" do
         Like.create!(post: other_user_post, user: user)
         get user_path(other_user)
-        expect(like_form(other_user_post).at_css("button")["aria-pressed"]).to eq("true")
-        expect(like_form(other_user_post).at_css("button").text.strip).to eq("♥ 1")
+        form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{other_user_post.id}/like']")
+        expect(form.at_css("button")["aria-pressed"]).to eq("true")
+        expect(form.at_css("button").text.strip).to eq("♥ 1")
 
-        post_like_path = like_form(other_user_post)["action"]
-        post post_like_path, params: { _method: like_form(other_user_post).at_css("input[name='_method']")["value"] }
+        post_like_path = form["action"]
+        post post_like_path, params: { _method: form.at_css("input[name='_method']")["value"] }
 
         expect(response).to have_http_status(:see_other)
         expect(response).to redirect_to("/users/#{other_user.id}")
         follow_redirect!
-        expect(like_form(other_user_post).at_css("button")["aria-pressed"]).to eq("false")
-        expect(like_form(other_user_post).at_css("button").text.strip).to eq("♡ 0")
+        form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{other_user_post.id}/like']")
+        expect(form.at_css("button")["aria-pressed"]).to eq("false")
+        expect(form.at_css("button").text.strip).to eq("♡ 0")
       end
     end
 
@@ -180,38 +185,42 @@ RSpec.describe "ポストのいいね", type: :request do
 
       it "いいねを付けると、元のページに戻り件数が1件増える" do
         get user_path(user)
-        expect(like_form(user_post).at_css("button")["aria-pressed"]).to eq("false")
-        expect(like_form(user_post).at_css("button").text.strip).to eq("♡ 0")
+        form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{user_post.id}/like']")
+        expect(form.at_css("button")["aria-pressed"]).to eq("false")
+        expect(form.at_css("button").text.strip).to eq("♡ 0")
 
-        post_like_path = like_form(user_post)["action"]
+        post_like_path = form["action"]
         post post_like_path
 
         expect(response).to have_http_status(:see_other)
         expect(response).to redirect_to("/users/#{user.id}")
         follow_redirect!
-        expect(like_form(user_post).at_css("button")["aria-pressed"]).to eq("true")
-        expect(like_form(user_post).at_css("button").text.strip).to eq("♥ 1")
+        form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{user_post.id}/like']")
+        expect(form.at_css("button")["aria-pressed"]).to eq("true")
+        expect(form.at_css("button").text.strip).to eq("♥ 1")
       end
 
       it "いいねを取り消すと、元のページに戻り件数が1件減る" do
         Like.create!(post: user_post, user: user)
         get user_path(user)
-        expect(like_form(user_post).at_css("button")["aria-pressed"]).to eq("true")
-        expect(like_form(user_post).at_css("button").text.strip).to eq("♥ 1")
+        form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{user_post.id}/like']")
+        expect(form.at_css("button")["aria-pressed"]).to eq("true")
+        expect(form.at_css("button").text.strip).to eq("♥ 1")
 
-        post_like_path = like_form(user_post)["action"]
-        post post_like_path, params: { _method: like_form(user_post).at_css("input[name='_method']")["value"] }
+        post_like_path = form["action"]
+        post post_like_path, params: { _method: form.at_css("input[name='_method']")["value"] }
 
         expect(response).to have_http_status(:see_other)
         expect(response).to redirect_to("/users/#{user.id}")
         follow_redirect!
-        expect(like_form(user_post).at_css("button")["aria-pressed"]).to eq("false")
-        expect(like_form(user_post).at_css("button").text.strip).to eq("♡ 0")
+        form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{user_post.id}/like']")
+        expect(form.at_css("button")["aria-pressed"]).to eq("false")
+        expect(form.at_css("button").text.strip).to eq("♡ 0")
       end
     end
   end
 
-  describe "/posts/:post_id/like" do
+  describe "POST /posts/:post_id/like" do
     let(:other_user_post) { other_user.posts.create!(body: "いいねするポスト") }
 
     it "未ログインではいいねの追加も解除もできない" do
@@ -223,7 +232,8 @@ RSpec.describe "ポストのいいね", type: :request do
 
       sign_in_as(user)
       get root_path
-      expect(like_form(other_user_post).at_css("button").text.strip).to eq("♡ 0")
+      form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{other_user_post.id}/like']")
+      expect(form.at_css("button").text.strip).to eq("♡ 0")
     end
   end
 end
