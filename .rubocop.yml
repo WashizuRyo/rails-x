@@ -7,6 +7,26 @@ require:
 
 plugins:
   - rubocop-erb
+  - rubocop-rspec
+
+# Enable only selected RSpec cops.
+
+RSpec:
+  Enabled: false
+
+RSpec/DescribedClass:
+  Enabled: true
+  EnforcedStyle: explicit
+
+RSpec/LetSetup:
+  Enabled: true
+
+RSpec/PredicateMatcher:
+  Enabled: true
+  EnforcedStyle: inflected
+  Strict: false
+
+# Project-specific cops.
 
 RailsX/RequestPathHelper:
   Enabled: true
@@ -17,9 +37,3 @@ RailsX/RequestSpecStructure:
   Enabled: true
   Include:
     - 'spec/requests/**/*_spec.rb'
-
-# Overwrite or add rules to create your own house style
-#
-# # Use `[a, [b, c]]` not `[ a, [ b, c ] ]`
-# Layout/SpaceInsideArrayLiteralBrackets:
-#   Enabled: false
