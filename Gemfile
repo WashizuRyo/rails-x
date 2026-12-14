@@ -49,6 +49,7 @@ group :development, :test do
   gem "rubocop-rails-omakase", require: false
   # Check Ruby code embedded in ERB templates with RuboCop
   gem "rubocop-erb", "~> 0.8", require: false
+  gem "rubocop-rspec", require: false
 end
 
 group :development do
