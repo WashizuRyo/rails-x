@@ -1,8 +1,3 @@
-variable "ssh_public_key" {
-  type        = string
-  description = "Contents of the Mac's SSH public key."
-}
-
 data "aws_ecr_repository" "rails" {
   name = "practice-terraform-rails"
 }
@@ -52,7 +47,7 @@ resource "aws_iam_instance_profile" "rails" {
 
 resource "aws_key_pair" "rails" {
   key_name   = "practice-terraform-rails"
-  public_key = var.ssh_public_key
+  public_key = trimspace(file(pathexpand("~/.ssh/id_ed25519.pub")))
 }
 
 resource "aws_instance" "rails" {
@@ -64,7 +59,6 @@ resource "aws_instance" "rails" {
   vpc_security_group_ids      = [aws_security_group.rails.id]
   key_name                    = aws_key_pair.rails.key_name
   iam_instance_profile        = aws_iam_instance_profile.rails.name
-  user_data_base64            = base64gzip(file("${path.module}/install-docker.sh"))
 
   depends_on = [
     aws_iam_role_policy.rails_ecr_pull,
