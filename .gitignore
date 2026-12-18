@@ -26,3 +26,12 @@
 # Ignore key files for decrypting credentials and more.
 /config/*.key
 
+
+# Ignore local Terraform files and Kamal secrets.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+*.tfvars.json
+/.kamal/secret-key-base
