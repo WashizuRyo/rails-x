@@ -1,0 +1,4 @@
+#!/usr/bin/env sh
+
+echo 'Publish the image with script/publish-image, then deploy with bin/kamal deploy --skip-push --version <tag>.' >&2
+exit 1
