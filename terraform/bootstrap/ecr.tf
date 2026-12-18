@@ -26,6 +26,7 @@ provider "aws" {
 }
 
 resource "aws_ecr_repository" "rails" {
-  name                 = "practice-terraform-rails"
+  name = "practice-terraform-rails"
+  # Images are published with version tags. Kamal only pulls published images.
   image_tag_mutability = "IMMUTABLE"
 }
