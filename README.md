@@ -83,7 +83,8 @@ bin/kamal version
 old_state=terraform/iam/terraform.tfstate
 new_state=terraform/iam/kamal/terraform.tfstate
 if [ -f "$old_state" ] && [ ! -e "$new_state" ]; then
-  cp -p "$old_state" "$old_state.backup" &&
+  backup_state=$(mktemp "${old_state}.backup.XXXXXX") &&
+    cp -p "$old_state" "$backup_state" &&
     cp -p "$old_state" "$new_state"
 fi
 ```
@@ -285,12 +286,15 @@ bin/kamal deploy --skip-push --version "$version"
 
 RDS を検証するときは、`terraform/network.tf` と `terraform/rails.tf` の RDS 関連ブロックを戻し、
 管理者パスワードを `TF_VAR_rds_admin_password` で渡します。
-この検証では RDS と関連する VPC の操作権限が必要です。現時点では `default` を指定し、
+この検証では RDS と関連する VPC の操作権限が必要です。`rds_admin_profile` に、その権限を持つ
+有効な AWS プロファイル名を指定し、認証先のアカウント ID を確認してから実行します。
 RDS を作成した環境の片付けにも同じプロファイルを使います。
 
 ```sh
-AWS_PROFILE=default terraform -chdir=terraform plan
-AWS_PROFILE=default terraform -chdir=terraform apply
+rds_admin_profile=YOUR_RDS_ADMIN_PROFILE
+aws sts get-caller-identity --profile "$rds_admin_profile" --query Account --output text
+AWS_PROFILE="$rds_admin_profile" terraform -chdir=terraform plan
+AWS_PROFILE="$rds_admin_profile" terraform -chdir=terraform apply
 ```
 
 Rails の DB 接続には、接続情報と証明書を準備します。`DATABASE_URL` の取得方法を
