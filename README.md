@@ -75,10 +75,21 @@ bin/kamal version
 
 #### IAM と AWS プロファイルを用意する
 
-既存の `terraform/iam/terraform.tfstate` が別の作業ツリーにある場合は、同じアカウントの state を
-バックアップしてから `terraform/iam/kamal/terraform.tfstate` に引き継ぎます。
+既存の `terraform/iam/terraform.tfstate` がある場合は、現在の作業ツリーでも別の作業ツリーでも、
+同じアカウントの state をバックアップしてから `terraform/iam/kamal/terraform.tfstate` に引き継ぎます。
+同じ作業ツリーで移行する例です。別の作業ツリーから移行する場合は `old_state` に旧 state のパスを指定します。
+
+```sh
+old_state=terraform/iam/terraform.tfstate
+new_state=terraform/iam/kamal/terraform.tfstate
+if [ -f "$old_state" ] && [ ! -e "$new_state" ]; then
+  cp -p "$old_state" "$old_state.backup" &&
+    cp -p "$old_state" "$new_state"
+fi
+```
+
 リソースアドレスは従来と同じです。移行後の `Washizu` と既存ポリシーが
-再作成や削除の対象になっていないことを `plan` で確認します。
+再作成や削除の対象になっていないことを `plan` で確認し、以後は新しいディレクトリから管理します。
 
 `terraform/iam/terraform/local.auto.tfvars` と `terraform/iam/kamal/local.auto.tfvars` に
 同じ AWS アカウント ID を指定します。Kamal 側には Rails 用 EC2 の ID も指定します。
@@ -274,23 +285,31 @@ bin/kamal deploy --skip-push --version "$version"
 
 RDS を検証するときは、`terraform/network.tf` と `terraform/rails.tf` の RDS 関連ブロックを戻し、
 管理者パスワードを `TF_VAR_rds_admin_password` で渡します。
+この検証では RDS と関連する VPC の操作権限が必要です。現時点では `default` を指定し、
+RDS を作成した環境の片付けにも同じプロファイルを使います。
+
+```sh
+AWS_PROFILE=default terraform -chdir=terraform plan
+AWS_PROFILE=default terraform -chdir=terraform apply
+```
+
 Rails の DB 接続には、接続情報と証明書を準備します。`DATABASE_URL` の取得方法を
 `.kamal/secrets` に設定し、`config/deploy.yml` の `env.secret` に `DATABASE_URL` を追加します。
 `DATABASE_URL` を設定した場合は、コンテナ起動時に `bin/docker-entrypoint` が `db:prepare` を実行します。
 
-練習を終えたら、削除対象を確認して EC2 などを削除します。ECR と公開済みイメージは次回も使えます。
+RDS を作成していない練習環境では、`rails-x-terraform` で削除対象を確認し、EC2 などを削除します。ECR と公開済みイメージは次回も使えます。
 
 ```sh
-terraform -chdir=terraform plan -destroy
-terraform -chdir=terraform destroy
+AWS_PROFILE=rails-x-terraform terraform -chdir=terraform plan -destroy
+AWS_PROFILE=rails-x-terraform terraform -chdir=terraform destroy
 ```
 
 ECR も不要になった場合は、EC2 側を削除したあとに ECR 内のイメージを片付け、
 削除対象を確認してから ECR を削除します。
 
 ```sh
-terraform -chdir=terraform/bootstrap plan -destroy
-terraform -chdir=terraform/bootstrap destroy
+AWS_PROFILE=rails-x-terraform terraform -chdir=terraform/bootstrap plan -destroy
+AWS_PROFILE=rails-x-terraform terraform -chdir=terraform/bootstrap destroy
 ```
 
 ## Check
