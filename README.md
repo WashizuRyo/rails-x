@@ -45,23 +45,24 @@ Portless を使わずに起動する場合は、`bin/rails server` を実行し�
 
 Terraform で AWS に学習用の環境を作り、Kamal で Rails をデプロイします。
 Kamal が Mac で Arm64 イメージをビルドし、ECR に公開して EC2 で起動します。
-Mac から SSH トンネルで `/up` の応答を確認します。
+Mac から Session Manager のポートフォワードで `/up` の応答を確認します。
 
 | 項目 | 構成 |
 | --- | --- |
 | AWS | 東京リージョン（`ap-northeast-1`） |
 | EC2 | `t4g.small`（Arm、2 GiB）、Ubuntu 24.04、暗号化した `gp3` 12 GiB |
 | ECR | `practice-terraform-rails`。上書きできるタグは `latest` のみ |
-| 接続 | SSH は Mac の公開 IPv4 のみに許可。Kamal Proxy は EC2 上の `127.0.0.1:3000` で待ち受け |
+| 接続 | EC2 のセキュリティグループに受信ルールなし。Kamal は Session Manager 経由で SSH 接続し、Kamal Proxy は EC2 上の `127.0.0.1:3000` で待ち受け |
 | RDS | 検証用コードを `terraform/network.tf` と `terraform/rails.tf` にコメントアウトして保存 |
 
 ### 1. 初回セットアップ
 
 リポジトリのルートで作業します。Mac に Ruby、Docker と Buildx、Terraform 1.11 以上、
-AWS CLI v2 を用意します。
+AWS CLI v2 と [Session Manager plugin](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-install-plugin.html) を用意します。
 
 ```sh
 aws --version
+session-manager-plugin --version
 aws sts get-caller-identity --query Account --output text
 aws sts get-caller-identity --profile practice-terraform --query Account --output text
 bundle install
@@ -75,22 +76,26 @@ Kamal の [ECR 認証設定](.kamal/secrets) は Mac の `practice-terraform` �
 公開済みタグを `--skip-push` で配布する場合は pull の権限が必要です。
 両方の `get-caller-identity` で同じデプロイ先アカウント ID を確認します。
 
+Session Manager を使う Mac 側の IAM ユーザーまたはロールに、対象の EC2 と接続に使う
+セッションドキュメント（`SSM-SessionManagerRunShell`、`AWS-StartSSHSession`、
+`AWS-StartPortForwardingSession`）への `ssm:StartSession` を許可します。自分のセッションには
+`ssmmessages:OpenDataChannel` と `ssm:TerminateSession` を許可します。
+[Session Manager の IAM ポリシー例](https://docs.aws.amazon.com/systems-manager/latest/userguide/getting-started-restrict-access-quickstart.html)
+
 `terraform/bootstrap/local.auto.tfvars` にデプロイ先の AWS アカウント ID を設定します。
 
 ```hcl
 aws_account_id = "123456789012"
 ```
 
-`terraform/local.auto.tfvars` に、同じアカウント ID と Mac の公開 IPv4 を設定します。
+`terraform/local.auto.tfvars` に、同じアカウント ID を設定します。
 
 ```hcl
 aws_account_id = "123456789012"
-ssh_ipv4_cidr  = "203.0.113.10/32"
 ```
 
-公開 IPv4 は `curl -fsS https://checkip.amazonaws.com` で確認し、末尾に `/32` を付けます。
-Terraform は SSH 公開鍵を `~/.ssh/id_ed25519.pub` から読み込みます。Mac の公開 IPv4 が変わったら
-`ssh_ipv4_cidr` を更新して Terraform で反映します。パスフレーズ付きの鍵は、先に `ssh-add` で登録します。
+Terraform は Kamal 用の SSH 公開鍵を `~/.ssh/id_ed25519.pub` から読み込みます。
+パスフレーズ付きの鍵は、先に `ssh-add ~/.ssh/id_ed25519` で登録します。
 
 Rails の `SECRET_KEY_BASE` は新規環境の初回だけ生成します。既存環境では同じ値を
 `.kamal/secret-key-base` に引き継ぎます。このファイルは Git の管理対象外です。
@@ -120,20 +125,34 @@ terraform -chdir=terraform plan
 terraform -chdir=terraform apply
 ```
 
-Terraform の出力から Kamal の接続先を設定し、SSH 接続を確認します。
+Terraform の出力から Kamal の接続先を設定します。
 EC2 を作り直したときや、別のターミナルでデプロイするときも、この設定を実行します。
+`AWS_PROFILE` には Session Manager の権限を持つプロファイルを指定します。以下は `practice-terraform` を使う例です。
 
 ```sh
-KAMAL_EC2_HOST=$(terraform -chdir=terraform output -raw ec2_public_ip) &&
+KAMAL_EC2_HOST=$(terraform -chdir=terraform output -raw ec2_instance_id) &&
   repository_url=$(terraform -chdir=terraform output -raw ecr_repository_url) &&
-  export KAMAL_EC2_HOST KAMAL_ECR_REGISTRY="${repository_url%%/*}" &&
-  ssh "ubuntu@$KAMAL_EC2_HOST" 'sudo cloud-init status --wait'
+  export KAMAL_EC2_HOST KAMAL_ECR_REGISTRY="${repository_url%%/*}" AWS_PROFILE=practice-terraform
+```
+
+EC2 の手動管理は Session Manager のシェルを使います。初回起動直後に `TargetNotConnected` が出た場合は、
+Ubuntu に同梱されている SSM Agent の登録を待ってから再実行します。
+
+```sh
+aws ssm start-session --region ap-northeast-1 --target "$KAMAL_EC2_HOST"
+```
+
+初回は EC2 側で `sudo cloud-init status --wait` を実行し、初期化が終わったら `exit` で Mac に戻ります。
+Mac で次を実行し、Kamal が SSM 経由で SSH 接続して `ubuntu` と表示することを確認します。
+
+```sh
+bin/kamal server exec --raw 'id -un'
 ```
 
 ### 3. 初回デプロイと起動確認
 
 Mac で Docker を起動し、デプロイするコードをコミットした状態で実行します。
-`bin/kamal setup` が、Docker が未導入の EC2 に SSH で接続して Docker をセットアップし、
+`bin/kamal setup` が、Docker が未導入の EC2 に Session Manager 経由で SSH 接続して Docker をセットアップし、
 イメージをビルド、公開、起動します。Docker の初期化には SSH ユーザーのパスワードなしの sudo が必要です。
 
 ```sh
@@ -149,10 +168,12 @@ bin/kamal setup --skip-push --version "$version"
 ```
 
 Kamal Proxy は新しいコンテナの `/up` が成功してから転送先を切り替えます。
-Mac から確認するには、SSH トンネルを開きます。
+Mac から確認するには、Session Manager のポートフォワードを開きます。
 
 ```sh
-ssh -N -L 3000:127.0.0.1:3000 "ubuntu@$KAMAL_EC2_HOST"
+aws ssm start-session --region ap-northeast-1 --target "$KAMAL_EC2_HOST" \
+  --document-name AWS-StartPortForwardingSession \
+  --parameters portNumber=3000,localPortNumber=3000
 ```
 
 別のターミナルで `curl -i http://127.0.0.1:3000/up` を実行し、HTTP 200 を確認します。
@@ -177,7 +198,7 @@ bin/kamal deploy --skip-push --version "$version"
 
 戻したいコンテナが EC2 に残っていれば、`bin/kamal rollback "$version"` で切り戻せます。
 コンテナが削除済みなら、ECR に残っているタグを `--skip-push` で再デプロイします。
-更新後と切り戻し後は、SSH トンネル経由で `/up` を確認します。
+更新後と切り戻し後は、Session Manager のポートフォワード経由で `/up` を確認します。
 
 ### 5. RDS の検証と練習環境の片付け
 

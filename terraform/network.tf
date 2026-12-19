@@ -1,13 +1,3 @@
-variable "ssh_ipv4_cidr" {
-  type        = string
-  description = "The Mac's public IPv4 address as a /32 CIDR."
-
-  validation {
-    condition     = can(cidrnetmask(var.ssh_ipv4_cidr)) && endswith(var.ssh_ipv4_cidr, "/32")
-    error_message = "Set ssh_ipv4_cidr to one IPv4 address with a /32 prefix."
-  }
-}
-
 resource "aws_vpc" "main" {
   cidr_block           = "10.42.0.0/16"
   enable_dns_support   = true
@@ -52,14 +42,6 @@ resource "aws_route_table_association" "public" {
 resource "aws_security_group" "rails" {
   name   = "practice-terraform-rails"
   vpc_id = aws_vpc.main.id
-}
-
-resource "aws_vpc_security_group_ingress_rule" "ssh" {
-  security_group_id = aws_security_group.rails.id
-  cidr_ipv4         = var.ssh_ipv4_cidr
-  ip_protocol       = "tcp"
-  from_port         = 22
-  to_port           = 22
 }
 
 resource "aws_vpc_security_group_egress_rule" "rails" {

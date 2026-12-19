@@ -8,6 +8,7 @@ servers:
 
 ssh:
   user: ubuntu
+  proxy_command: aws ssm start-session --region ap-northeast-1 --target %h --document-name AWS-StartSSHSession --parameters portNumber=%p
 
 registry:
   server: <%= ENV.fetch("KAMAL_ECR_REGISTRY").inspect %>
