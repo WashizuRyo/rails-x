@@ -286,9 +286,9 @@ bin/kamal deploy --skip-push --version "$version"
 
 RDS を検証するときは、`terraform/network.tf` と `terraform/rails.tf` の RDS 関連ブロックを戻し、
 管理者パスワードを `TF_VAR_rds_admin_password` で渡します。
-この検証では RDS と関連する VPC の操作権限が必要です。`rds_admin_profile` に、その権限を持つ
-有効な AWS プロファイル名を指定し、認証先のアカウント ID を確認してから実行します。
-RDS を作成した環境の片付けにも同じプロファイルを使います。
+`rds_admin_profile` に、RDS と、この Terraform 構成に含まれる既存の EC2・VPC・IAM リソースの
+読み取りと変更、および ECR リポジトリの参照に必要な権限を持つ、有効な AWS プロファイル名を指定します。
+認証先のアカウント ID を確認してから実行します。
 
 ```sh
 rds_admin_profile=YOUR_RDS_ADMIN_PROFILE
@@ -301,7 +301,15 @@ Rails の DB 接続には、接続情報と証明書を準備します。`DATABA
 `.kamal/secrets` に設定し、`config/deploy.yml` の `env.secret` に `DATABASE_URL` を追加します。
 `DATABASE_URL` を設定した場合は、コンテナ起動時に `bin/docker-entrypoint` が `db:prepare` を実行します。
 
-RDS を作成していない練習環境では、`rails-x-terraform` で削除対象を確認し、EC2 などを削除します。ECR と公開済みイメージは次回も使えます。
+練習環境を片付けるときは、削除対象を確認してから実行します。RDS を作成した場合は、作成時と
+同じ変数と AWS プロファイルを使って、RDS と EC2 などをまとめて削除します。
+
+```sh
+AWS_PROFILE="$rds_admin_profile" terraform -chdir=terraform plan -destroy
+AWS_PROFILE="$rds_admin_profile" terraform -chdir=terraform destroy
+```
+
+RDS を作成していない練習環境では `rails-x-terraform` を使います。ECR と公開済みイメージは次回も使えます。
 
 ```sh
 AWS_PROFILE=rails-x-terraform terraform -chdir=terraform plan -destroy
