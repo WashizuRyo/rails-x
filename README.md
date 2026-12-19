@@ -97,11 +97,20 @@ aws_account_id = "123456789012"
 Terraform は Kamal 用の SSH 公開鍵を `~/.ssh/id_ed25519.pub` から読み込みます。
 パスフレーズ付きの鍵は、先に `ssh-add ~/.ssh/id_ed25519` で登録します。
 
-Rails の `SECRET_KEY_BASE` は新規環境の初回だけ生成します。既存環境では同じ値を
-`.kamal/secret-key-base` に引き継ぎます。このファイルは Git の管理対象外です。
+Kamal は Mac の `practice-terraform` プロファイルを使い、AWS Secrets Manager の
+`rails-x/production/secret-key-base` から `SECRET_KEY_BASE` を取得します。
+このプロファイルのリージョンを `ap-northeast-1` に設定し、
+`secretsmanager:BatchGetSecretValue` と対象シークレットへの
+`secretsmanager:GetSecretValue` を許可します。
+
+シークレットを新規に作成する場合は、`secretsmanager:CreateSecret` 権限を持つ認証で
+次のコマンドを実行します。新しいキーを既存環境にデプロイすると、既存のログインセッションが無効になります。
 
 ```sh
-(umask 077; set -C; openssl rand -hex 64 > .kamal/secret-key-base)
+ruby -rjson -rsecurerandom -e 'STDOUT.write(JSON.generate(SECRET_KEY_BASE: SecureRandom.hex(64)))' |
+  aws secretsmanager create-secret --profile practice-terraform --region ap-northeast-1 \
+    --name rails-x/production/secret-key-base --secret-string file:///dev/stdin \
+    --query Name --output text --no-cli-pager
 ```
 
 ### 2. ECR と EC2 を作る
@@ -110,6 +119,14 @@ Rails の `SECRET_KEY_BASE` は新規環境の初回だけ生成します。既�
 `local.auto.tfvars` を引き継ぎ、以後は片方の作業ディレクトリから管理します。
 ECR の state は `terraform/bootstrap/terraform.tfstate`、EC2 などの state は
 `terraform/terraform.tfstate` に保存されます。state と変数ファイルは Git の管理対象外です。
+
+既存のデプロイ用 IAM ユーザー `Washizu` とそのポリシーは `terraform/iam` から管理します。
+Mac の `practice-terraform` は、このユーザーで `aws login` するためのローカルプロファイル名です。
+IAM の操作には、同じアカウントで IAM を管理できるプロファイルを使います。
+`terraform/iam/local.auto.tfvars` に IAM ユーザーの所属アカウント ID を設定します。
+別の作業ディレクトリで管理を引き継ぐ場合は、既存の IAM state も引き継ぎます。
+IAM の state は `terraform/iam/terraform.tfstate` です。
+インラインポリシーは、同じアカウントの ECR リポジトリ `practice-terraform-rails` を対象にします。
 
 ```sh
 ./terraform/bootstrap/create_ecr.sh
