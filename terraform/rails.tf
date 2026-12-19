@@ -45,13 +45,18 @@ resource "aws_iam_instance_profile" "rails" {
   role = aws_iam_role.rails.name
 }
 
+resource "aws_iam_role_policy_attachment" "rails_ssm" {
+  role       = aws_iam_role.rails.name
+  policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+}
+
 resource "aws_key_pair" "rails" {
   key_name   = "practice-terraform-rails"
   public_key = trimspace(file(pathexpand("~/.ssh/id_ed25519.pub")))
 }
 
 resource "aws_instance" "rails" {
-  # Ubuntu Server 24.04 LTS (Noble), Arm64.
+  # Ubuntu Server 24.04 LTS (Noble), Arm64, with SSM Agent preinstalled.
   ami                         = "ami-05d02eb818f393198"
   instance_type               = "t4g.small"
   subnet_id                   = aws_subnet.public.id
@@ -62,6 +67,7 @@ resource "aws_instance" "rails" {
 
   depends_on = [
     aws_iam_role_policy.rails_ecr_pull,
+    aws_iam_role_policy_attachment.rails_ssm,
     aws_route_table_association.public,
     aws_vpc_security_group_egress_rule.rails,
   ]
@@ -79,6 +85,10 @@ resource "aws_instance" "rails" {
     volume_size = 12
     encrypted   = true
   }
+}
+
+output "ec2_instance_id" {
+  value = aws_instance.rails.id
 }
 
 output "ec2_public_ip" {
