@@ -29,7 +29,7 @@ resource "aws_iam_user" "deployer" {
 }
 
 resource "aws_iam_user_policy" "ecr" {
-  name = "PracticeTerraformEcrPushPull"
+  name = "RailsXEcrPushPull"
   user = aws_iam_user.deployer.name
 
   policy = jsonencode({
@@ -68,4 +68,45 @@ resource "aws_iam_user_policy_attachment" "account_access" {
   ])
   user       = aws_iam_user.deployer.name
   policy_arn = each.value
+}
+
+resource "aws_iam_user_policy" "secrets_manager" {
+  name = "RailsXSecretsManager"
+  user = aws_iam_user.deployer.name
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = "secretsmanager:BatchGetSecretValue"
+        Resource = "*"
+        Condition = {
+          StringEquals = { "aws:RequestedRegion" = "ap-northeast-1" }
+        }
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "secretsmanager:CreateSecret",
+          "secretsmanager:GetSecretValue",
+          "secretsmanager:PutSecretValue",
+          "secretsmanager:RestoreSecret",
+        ]
+        Resource = "arn:aws:secretsmanager:ap-northeast-1:${var.aws_account_id}:secret:rails-x/production-??????"
+      },
+      {
+        Effect   = "Allow"
+        Action   = "secretsmanager:DeleteSecret"
+        Resource = "arn:aws:secretsmanager:ap-northeast-1:${var.aws_account_id}:secret:rails-x/production-??????"
+        Condition = {
+          BoolIfExists = { "secretsmanager:ForceDeleteWithoutRecovery" = "false" }
+        }
+      },
+    ]
+  })
+
+  lifecycle {
+    create_before_destroy = true
+  }
 }
