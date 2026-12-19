@@ -58,29 +58,90 @@ Mac から Session Manager のポートフォワードで `/up` の応答を確�
 ### 1. 初回セットアップ
 
 リポジトリのルートで作業します。Mac に Ruby、Docker と Buildx、Terraform 1.11 以上、
-AWS CLI v2 と [Session Manager plugin](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-install-plugin.html) を用意します。
+AWS CLI 2.32 以上と [Session Manager plugin](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-install-plugin.html) を用意します。
 
 ```sh
 aws --version
 session-manager-plugin --version
-aws sts get-caller-identity --query Account --output text
-aws sts get-caller-identity --profile Rails-x-Washizu --query Account --output text
 bundle install
 bin/kamal version
 ```
 
-Terraform を実行する AWS 認証には、この環境の ECR、EC2、VPC、EC2 用 IAM リソースを管理する権限が必要です。
-名前付きプロファイルで Terraform を実行する場合は、その管理用プロファイルを `AWS_PROFILE` に指定します。
-Kamal の [ECR 認証設定](.kamal/secrets) は Mac の `Rails-x-Washizu` プロファイルを明示的に使います。
-このプロファイルには、イメージをビルドしてデプロイする場合は push と pull の権限が、
-公開済みタグを `--skip-push` で配布する場合は pull の権限が必要です。
-両方の `get-caller-identity` で同じデプロイ先アカウント ID を確認します。
+| AWS プロファイル | 用途 |
+| --- | --- |
+| `rails-x-terraform` | ECR、EC2、VPC、EC2 用 IAM ロールの管理 |
+| `rails-x-kamal` | IAM ユーザー `Washizu` として ECR、Secrets Manager、Session Manager を利用 |
+| `default` | 管理者を用意するまでの IAM 初期設定と `terraform/iam/` の変更 |
 
-Session Manager を使う Mac 側の IAM ユーザーまたはロールに、対象の EC2 と接続に使う
-セッションドキュメント（`SSM-SessionManagerRunShell`、`AWS-StartSSHSession`、
-`AWS-StartPortForwardingSession`）への `ssm:StartSession` を許可します。自分のセッションには
-`ssmmessages:OpenDataChannel` と `ssm:TerminateSession` を許可します。
-[Session Manager の IAM ポリシー例](https://docs.aws.amazon.com/systems-manager/latest/userguide/getting-started-restrict-access-quickstart.html)
+#### IAM と AWS プロファイルを用意する
+
+既存の `terraform/iam/terraform.tfstate` が別の作業ツリーにある場合は、同じアカウントの state を
+バックアップしてから `terraform/iam/kamal/terraform.tfstate` に引き継ぎます。
+リソースアドレスは従来と同じです。移行後の `Washizu` と既存ポリシーが
+再作成や削除の対象になっていないことを `plan` で確認します。
+
+`terraform/iam/terraform/local.auto.tfvars` と `terraform/iam/kamal/local.auto.tfvars` に
+同じ AWS アカウント ID を指定します。Kamal 側には Rails 用 EC2 の ID も指定します。
+既存環境では `terraform -chdir=terraform output -raw ec2_instance_id` で確認できます。
+
+```hcl
+aws_account_id = "123456789012"
+ec2_instance_id = "i-0123456789abcdef0" # kamal 側のみ
+```
+
+それぞれ root の既存プロファイルで IAM の差分を確認してから適用します。
+新規環境の Kamal 側は、EC2 を作成して ID を確認してから実行します。
+EC2 を作り直した場合は `ec2_instance_id` を更新し、Kamal 側の IAM 設定を再適用します。
+
+```sh
+AWS_PROFILE=default terraform -chdir=terraform/iam/terraform init
+AWS_PROFILE=default terraform -chdir=terraform/iam/terraform plan
+AWS_PROFILE=default terraform -chdir=terraform/iam/terraform apply
+
+AWS_PROFILE=default terraform -chdir=terraform/iam/kamal init
+AWS_PROFILE=default terraform -chdir=terraform/iam/kamal plan
+AWS_PROFILE=default terraform -chdir=terraform/iam/kamal apply
+```
+
+既存の `practice-terraform-rails-ec2` ロールがある環境では、Terraform 実行ロールを
+使い始める前に、管理者の認証で EC2 ロールに permissions boundary を付けます。
+
+```sh
+account_id=$(aws --profile default sts get-caller-identity --query Account --output text) &&
+  aws --profile default iam put-role-permissions-boundary \
+    --role-name practice-terraform-rails-ec2 \
+    --permissions-boundary "arn:aws:iam::${account_id}:policy/rails-x-ec2-boundary"
+```
+
+AWS コンソールで IAM ユーザー `rails-x-terraform` のコンソールアクセスと MFA を設定します。
+Mac の `~/.aws/config` に次のプロファイルを設定し、アカウント ID を置き換えます。
+Terraform 用のサインインは IAM ユーザー `rails-x-terraform` で、Kamal 用のサインインは
+既存の `Washizu` で行います。
+
+```ini
+[profile rails-x-terraform-login]
+region = ap-northeast-1
+
+[profile rails-x-terraform]
+region = ap-northeast-1
+source_profile = rails-x-terraform-login
+role_arn = arn:aws:iam::123456789012:role/rails-x-terraform
+
+[profile rails-x-kamal]
+region = ap-northeast-1
+```
+
+```sh
+aws login --profile rails-x-terraform-login
+aws login --profile rails-x-kamal
+aws sts get-caller-identity --profile rails-x-terraform --query Arn --output text
+aws sts get-caller-identity --profile rails-x-kamal --query Arn --output text
+```
+
+同じ AWS アカウントで、Terraform 側は `assumed-role/rails-x-terraform/`、
+Kamal 側は `user/Washizu` が表示されることを確認します。
+root のアクセスキーを無効化する前に、専用プロファイルでの動作と、
+今後の IAM 管理に使う認証を確認します。
 
 `terraform/bootstrap/local.auto.tfvars` にデプロイ先の AWS アカウント ID を設定します。
 
@@ -97,7 +158,7 @@ aws_account_id = "123456789012"
 Terraform は Kamal 用の SSH 公開鍵を `~/.ssh/id_ed25519.pub` から読み込みます。
 パスフレーズ付きの鍵は、先に `ssh-add ~/.ssh/id_ed25519` で登録します。
 
-Kamal は Mac の `Rails-x-Washizu` プロファイルを使い、AWS Secrets Manager の
+Kamal は Mac の `rails-x-kamal` プロファイルを使い、AWS Secrets Manager の
 `rails-x/production` の JSON から `SECRET_KEY_BASE` を取得します。
 このプロファイルのリージョンを `ap-northeast-1` に設定し、
 `secretsmanager:BatchGetSecretValue` と対象シークレットへの
@@ -108,7 +169,7 @@ Kamal は Mac の `Rails-x-Washizu` プロファイルを使い、AWS Secrets Ma
 
 ```sh
 ruby -rjson -rsecurerandom -e 'STDOUT.write(JSON.generate(SECRET_KEY_BASE: SecureRandom.hex(64)))' |
-  aws secretsmanager create-secret --profile Rails-x-Washizu --region ap-northeast-1 \
+  aws secretsmanager create-secret --profile rails-x-kamal --region ap-northeast-1 \
     --name rails-x/production --secret-string file:///dev/stdin \
     --query Name --output text --no-cli-pager
 ```
@@ -120,16 +181,8 @@ ruby -rjson -rsecurerandom -e 'STDOUT.write(JSON.generate(SECRET_KEY_BASE: Secur
 ECR の state は `terraform/bootstrap/terraform.tfstate`、EC2 などの state は
 `terraform/terraform.tfstate` に保存されます。state と変数ファイルは Git の管理対象外です。
 
-既存のデプロイ用 IAM ユーザー `Washizu` とそのポリシーは `terraform/iam` から管理します。
-Mac の `Rails-x-Washizu` は、このユーザーで `aws login` するためのローカルプロファイル名です。
-IAM の操作には、同じアカウントで IAM を管理できるプロファイルを使います。
-`terraform/iam/local.auto.tfvars` に IAM ユーザーの所属アカウント ID を設定します。
-別の作業ディレクトリで管理を引き継ぐ場合は、既存の IAM state も引き継ぎます。
-IAM の state は `terraform/iam/terraform.tfstate` です。
-インラインポリシーは、同じアカウントの ECR リポジトリ `practice-terraform-rails` を対象にします。
-
 ```sh
-./terraform/bootstrap/create_ecr.sh
+AWS_PROFILE=rails-x-terraform ./terraform/bootstrap/create_ecr.sh
 ```
 
 スクリプトが ECR 用の Terraform を初期化し、適用前に差分を表示します。
@@ -137,19 +190,19 @@ IAM の state は `terraform/iam/terraform.tfstate` です。
 すでに ECR を管理している場合も、`latest` の上書きを許可する設定が反映されているか確認します。
 
 ```sh
-terraform -chdir=terraform init
-terraform -chdir=terraform plan
-terraform -chdir=terraform apply
+AWS_PROFILE=rails-x-terraform terraform -chdir=terraform init
+AWS_PROFILE=rails-x-terraform terraform -chdir=terraform plan
+AWS_PROFILE=rails-x-terraform terraform -chdir=terraform apply
 ```
 
 Terraform の出力から Kamal の接続先を設定します。
 EC2 を作り直したときや、別のターミナルでデプロイするときも、この設定を実行します。
-`AWS_PROFILE` には Session Manager の権限を持つプロファイルを指定します。以下は `Rails-x-Washizu` を使う例です。
+`AWS_PROFILE` には Session Manager の権限を持つプロファイルを指定します。以下は `rails-x-kamal` を使う例です。
 
 ```sh
 KAMAL_EC2_HOST=$(terraform -chdir=terraform output -raw ec2_instance_id) &&
   repository_url=$(terraform -chdir=terraform output -raw ecr_repository_url) &&
-  export KAMAL_EC2_HOST KAMAL_ECR_REGISTRY="${repository_url%%/*}" AWS_PROFILE=Rails-x-Washizu
+  export KAMAL_EC2_HOST KAMAL_ECR_REGISTRY="${repository_url%%/*}" AWS_PROFILE=rails-x-kamal
 ```
 
 EC2 の手動管理は Session Manager のシェルを使います。初回起動直後に `TargetNotConnected` が出た場合は、

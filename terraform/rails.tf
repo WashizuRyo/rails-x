@@ -3,7 +3,8 @@ data "aws_ecr_repository" "rails" {
 }
 
 resource "aws_iam_role" "rails" {
-  name = "practice-terraform-rails-ec2"
+  name                 = "practice-terraform-rails-ec2"
+  permissions_boundary = "arn:aws:iam::${var.aws_account_id}:policy/rails-x-ec2-boundary"
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
