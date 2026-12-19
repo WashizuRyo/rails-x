@@ -27,6 +27,11 @@ provider "aws" {
 
 resource "aws_ecr_repository" "rails" {
   name = "practice-terraform-rails"
-  # Images are published with version tags. Kamal only pulls published images.
-  image_tag_mutability = "IMMUTABLE"
+  # Kamal updates latest on each build and uses immutable version tags for deploys.
+  image_tag_mutability = "IMMUTABLE_WITH_EXCLUSION"
+
+  image_tag_mutability_exclusion_filter {
+    filter      = "latest"
+    filter_type = "WILDCARD"
+  }
 }
