@@ -186,12 +186,6 @@ resource "aws_iam_role_policy" "infrastructure" {
         Condition = { ArnEquals = { "iam:PolicyARN" = local.ssm_policy_arn } }
       },
       {
-        Effect    = "Allow"
-        Action    = "iam:PassRole"
-        Resource  = local.ec2_role_arn
-        Condition = { StringEquals = { "iam:PassedToService" = "ec2.amazonaws.com" } }
-      },
-      {
         Effect = "Allow"
         Action = [
           "iam:AddRoleToInstanceProfile",
@@ -204,6 +198,12 @@ resource "aws_iam_role_policy" "infrastructure" {
           "iam:UntagInstanceProfile",
         ]
         Resource = local.ec2_profile_arn
+      },
+      {
+        Effect    = "Allow"
+        Action    = "iam:PassRole"
+        Resource  = local.ec2_role_arn
+        Condition = { StringEquals = { "iam:PassedToService" = "ec2.amazonaws.com" } }
       },
     ]
   })
