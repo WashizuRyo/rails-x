@@ -110,3 +110,43 @@ resource "aws_iam_user_policy" "secrets_manager" {
     create_before_destroy = true
   }
 }
+
+
+variable "ec2_instance_id" {
+  type        = string
+  description = "Rails EC2 instance that Washizu can connect to through Session Manager."
+}
+
+resource "aws_iam_user_policy" "session_manager" {
+  name = "RailsXSessionManager"
+  user = aws_iam_user.deployer.name
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = "ssm:StartSession"
+        Resource = [
+          "arn:aws:ec2:ap-northeast-1:${var.aws_account_id}:instance/${var.ec2_instance_id}",
+          "arn:aws:ssm:ap-northeast-1:${var.aws_account_id}:document/SSM-SessionManagerRunShell",
+          "arn:aws:ssm:ap-northeast-1:*:document/AWS-StartSSHSession",
+          "arn:aws:ssm:ap-northeast-1:*:document/AWS-StartPortForwardingSession",
+        ]
+      },
+      {
+        Effect   = "Allow"
+        Action   = "ssm:TerminateSession"
+        Resource = "arn:aws:ssm:ap-northeast-1:${var.aws_account_id}:session/$${aws:username}-*"
+      },
+      {
+        Effect   = "Allow"
+        Action   = "ssmmessages:OpenDataChannel"
+        Resource = "arn:aws:ssm:ap-northeast-1:${var.aws_account_id}:session/*"
+        Condition = {
+          StringEquals = { "ssm:resourceTag/aws:ssmmessages:session-id" = "$${aws:userid}" }
+        }
+      },
+    ]
+  })
+}
