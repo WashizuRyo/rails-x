@@ -330,8 +330,7 @@ AWS_PROFILE=default terraform -chdir=terraform/iam/github-actions plan
 AWS_PROFILE=default terraform -chdir=terraform/iam/github-actions apply
 ```
 
-既存のロールを初めて取り込む場合は、ロールとポリシーの 2 件が import 対象で、
-AWS リソースの作成・更新・削除がいずれも 0 件であることを確認します。
+既存のロールとポリシーは、この構成の S3 state に取り込み済みです。
 
 手元から更新する場合は、デプロイするコードをコミットしてから実行します。
 Kamal は Git のコミットに対応するタグでイメージをビルドして公開します。
