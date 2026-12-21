@@ -69,66 +69,100 @@ bin/kamal version
 
 | AWS プロファイル | 用途 |
 | --- | --- |
-| `rails-x-terraform` | ECR、EC2、VPC、EC2 用 IAM ロールの管理 |
+| `rails-x-terraform` | Rails 基盤と ECR の Terraform、およびその state の操作 |
 | `rails-x-kamal` | IAM ユーザー `Washizu` として ECR、Secrets Manager、Session Manager を利用 |
-| `default` | 管理者を用意するまでの IAM 初期設定と `terraform/iam/` の変更 |
+| `default` | 初回セットアップ、Terraform 実行用 IAM、Kamal 用 IAM、state バケットの Terraform とその state の操作 |
+
+#### Terraform の state を準備する
+
+5 つの構成は東京リージョンの `rails-x-tfstate-<AWSアカウントID>` に state を保存します。
+S3 のバージョニングで過去の state を保持し、Terraform は `.tflock` で同時操作を防ぎます。
+`rails-x-terraform` はこのバケット内のキーを一覧でき、Rails 基盤と ECR の state を読み書きできます。
+
+| Terraform ディレクトリ | S3 のキー |
+| --- | --- |
+| `terraform/` | `rails-x/terraform.tfstate` |
+| `terraform/bootstrap/ecr/` | `rails-x/bootstrap/terraform.tfstate` |
+| `terraform/iam/terraform/` | `rails-x/iam/terraform/terraform.tfstate` |
+| `terraform/iam/kamal/` | `rails-x/iam/kamal/terraform.tfstate` |
+| `terraform/bootstrap/state-backend/` | `rails-x/state-backend/terraform.tfstate` |
+
+各構成の `local.auto.tfvars` に同じ `aws_account_id` を指定します。Kamal 用 IAM には
+Rails EC2 の `ec2_instance_id` も指定します。state と変数ファイルは Git の管理対象外です。
+
+```hcl
+aws_account_id  = "123456789012"
+ec2_instance_id = "i-0123456789abcdef0" # Kamal 用 IAM のみ
+```
+
+AWS アカウントを確認し、以下のコマンドを同じシェルで実行します。`tf_init` は S3 バックエンドの
+初期化に使います。既存のバケットがある場合はバケットの初回作成を省略します。
+
+```sh
+account_id=$(aws --profile default sts get-caller-identity --query Account --output text)
+tf_init() {
+  local directory="$1"
+  shift
+  terraform -chdir="$directory" init \
+    -backend-config="bucket=rails-x-tfstate-$account_id" \
+    -backend-config="allowed_account_ids=[\"$account_id\"]" "$@"
+}
+```
+
+バケットの初回作成では、Terraform のバックエンドを一時的にローカルに上書きします。
+バケットの作成だけが計画に含まれることを確認してから適用します。
+成功後に上書きファイルを取り除き、バケット構成自身の state を S3 に移します。
+
+```sh
+state_backend_dir=terraform/bootstrap/state-backend
+cat > "$state_backend_dir/local_override.tf" <<'EOF'
+terraform {
+  backend "local" {}
+}
+EOF
+
+AWS_PROFILE=default terraform -chdir="$state_backend_dir" init &&
+  AWS_PROFILE=default terraform -chdir="$state_backend_dir" apply &&
+  rm "$state_backend_dir/local_override.tf" &&
+  AWS_PROFILE=default tf_init "$state_backend_dir" -migrate-state
+```
+
+#### 既存のローカル state を移行する
+
+別の作業ツリーも含めて、移行元がその AWS アカウントの現行 state で、移行先キーにまだ state が
+存在しないことを確認します。作業中は同じ構成の `apply` を止めます。元ファイルを安全な場所に
+バックアップしてから、対応するディレクトリに `terraform.tfstate` としてコピーします。
+
+- 以前の ECR の state は `terraform/bootstrap/terraform.tfstate` にあります。移行先の構成は `terraform/bootstrap/ecr/` です。
+- 旧 IAM 構成の `terraform/iam/terraform.tfstate` がある場合は、管理対象を確認して Kamal 用 IAM の `terraform/iam/kamal/` に引き継ぎます。
+- Rails 基盤の state は `terraform/` に引き継ぎます。既存 state がない構成は S3 バックエンドを新規初期化します。
+
+state をコピーした構成ごとに `terraform state list -state="<バックアップのパス>"` で移行元のアドレスを記録し、
+`AWS_PROFILE=default tf_init "<構成ディレクトリ>" -migrate-state` を実行します。初期化後に
+`AWS_PROFILE=default terraform -chdir="<構成ディレクトリ>" state list` を実行して、同じアドレスが
+表示されることを確認します。既存 state がない構成の初期化では `-migrate-state` を省略します。
 
 #### IAM と AWS プロファイルを用意する
 
-既存の `terraform/iam/terraform.tfstate` がある場合は、現在の作業ツリーでも別の作業ツリーでも、
-同じアカウントの state をバックアップしてから `terraform/iam/kamal/terraform.tfstate` に引き継ぎます。
-同じ作業ツリーで移行する例です。別の作業ツリーから移行する場合は `old_state` に旧 state のパスを指定します。
+初回はバケット作成後に Terraform 実行用 IAM の差分を確認して適用します。
 
 ```sh
-old_state=terraform/iam/terraform.tfstate
-new_state=terraform/iam/kamal/terraform.tfstate
-if [ -f "$old_state" ] && [ ! -e "$new_state" ]; then
-  backup_state=$(mktemp "${old_state}.backup.XXXXXX") &&
-    cp -p "$old_state" "$backup_state" &&
-    cp -p "$old_state" "$new_state"
-fi
-```
-
-リソースアドレスは従来と同じです。移行後の `Washizu` と既存ポリシーが
-再作成や削除の対象になっていないことを `plan` で確認し、以後は新しいディレクトリから管理します。
-
-`terraform/iam/terraform/local.auto.tfvars` と `terraform/iam/kamal/local.auto.tfvars` に
-同じ AWS アカウント ID を指定します。Kamal 側には Rails 用 EC2 の ID も指定します。
-既存環境では `terraform -chdir=terraform output -raw ec2_instance_id` で確認できます。
-
-```hcl
-aws_account_id = "123456789012"
-ec2_instance_id = "i-0123456789abcdef0" # kamal 側のみ
-```
-
-それぞれ root の既存プロファイルで IAM の差分を確認してから適用します。
-新規環境の Kamal 側は、EC2 を作成して ID を確認してから実行します。
-EC2 を作り直した場合は `ec2_instance_id` を更新し、Kamal 側の IAM 設定を再適用します。
-
-```sh
-AWS_PROFILE=default terraform -chdir=terraform/iam/terraform init
+AWS_PROFILE=default tf_init terraform/iam/terraform
 AWS_PROFILE=default terraform -chdir=terraform/iam/terraform plan
 AWS_PROFILE=default terraform -chdir=terraform/iam/terraform apply
-
-AWS_PROFILE=default terraform -chdir=terraform/iam/kamal init
-AWS_PROFILE=default terraform -chdir=terraform/iam/kamal plan
-AWS_PROFILE=default terraform -chdir=terraform/iam/kamal apply
 ```
 
-既存の `practice-terraform-rails-ec2` ロールがある環境では、Terraform 実行ロールを
-使い始める前に、管理者の認証で EC2 ロールに permissions boundary を付けます。
+既存の `practice-terraform-rails-ec2` ロールがある環境では、Terraform 実行ロールを使い始める前に、
+管理者の認証で EC2 ロールに permissions boundary を付けます。
 
 ```sh
-account_id=$(aws --profile default sts get-caller-identity --query Account --output text) &&
-  aws --profile default iam put-role-permissions-boundary \
-    --role-name practice-terraform-rails-ec2 \
-    --permissions-boundary "arn:aws:iam::${account_id}:policy/rails-x-ec2-boundary"
+aws --profile default iam put-role-permissions-boundary \
+  --role-name practice-terraform-rails-ec2 \
+  --permissions-boundary "arn:aws:iam::${account_id}:policy/rails-x-ec2-boundary"
 ```
 
 AWS コンソールで IAM ユーザー `rails-x-terraform` のコンソールアクセスと MFA を設定します。
 Mac の `~/.aws/config` に次のプロファイルを設定し、アカウント ID を置き換えます。
-Terraform 用のサインインは IAM ユーザー `rails-x-terraform` で、Kamal 用のサインインは
-既存の `Washizu` で行います。
 
 ```ini
 [profile rails-x-terraform-login]
@@ -143,6 +177,8 @@ role_arn = arn:aws:iam::123456789012:role/rails-x-terraform
 region = ap-northeast-1
 ```
 
+`rails-x-terraform-login` は IAM ユーザー `rails-x-terraform`、`rails-x-kamal` は `Washizu` でサインインします。
+
 ```sh
 aws login --profile rails-x-terraform-login
 aws login --profile rails-x-kamal
@@ -150,21 +186,12 @@ aws sts get-caller-identity --profile rails-x-terraform --query Arn --output tex
 aws sts get-caller-identity --profile rails-x-kamal --query Arn --output text
 ```
 
-同じ AWS アカウントで、Terraform 側は `assumed-role/rails-x-terraform/`、
-Kamal 側は `user/Washizu` が表示されることを確認します。
-root のアクセスキーを無効化する前に、専用プロファイルでの動作と、
-今後の IAM 管理に使う認証を確認します。
+同じ AWS アカウントでそれぞれ `assumed-role/rails-x-terraform/` と `user/Washizu` が表示されることを確認します。
+Kamal 用 IAM と state 用バケットの構成は `default` で初期化します。
 
-`terraform/bootstrap/local.auto.tfvars` にデプロイ先の AWS アカウント ID を設定します。
-
-```hcl
-aws_account_id = "123456789012"
-```
-
-`terraform/local.auto.tfvars` に、同じアカウント ID を設定します。
-
-```hcl
-aws_account_id = "123456789012"
+```sh
+AWS_PROFILE=default tf_init terraform/iam/kamal
+AWS_PROFILE=default tf_init terraform/bootstrap/state-backend
 ```
 
 Terraform は Kamal 用の SSH 公開鍵を `~/.ssh/id_ed25519.pub` から読み込みます。
@@ -188,23 +215,31 @@ ruby -rjson -rsecurerandom -e 'STDOUT.write(JSON.generate(SECRET_KEY_BASE: Secur
 
 ### 2. ECR と EC2 を作る
 
-既存の練習環境を別リポジトリや作業ツリーから引き継ぐ場合は、先にその環境の Terraform state と
-`local.auto.tfvars` を引き継ぎ、以後は片方の作業ディレクトリから管理します。
-ECR の state は `terraform/bootstrap/terraform.tfstate`、EC2 などの state は
-`terraform/terraform.tfstate` に保存されます。state と変数ファイルは Git の管理対象外です。
+既存の練習環境を引き継ぐ場合は、先に前節の手順で state の移行を確認します。
+別の作業ツリーでは、同じ AWS アカウントの `local.auto.tfvars` を用意して S3 バックエンドを初期化します。
 
 ```sh
-AWS_PROFILE=rails-x-terraform ./terraform/bootstrap/create_ecr.sh
+AWS_PROFILE=rails-x-terraform tf_init terraform/bootstrap/ecr
+AWS_PROFILE=rails-x-terraform terraform -chdir=terraform/bootstrap/ecr plan
+AWS_PROFILE=rails-x-terraform terraform -chdir=terraform/bootstrap/ecr apply
 ```
 
-スクリプトが ECR 用の Terraform を初期化し、適用前に差分を表示します。
 初回は `practice-terraform-rails` の作成を確認して承認します。
 すでに ECR を管理している場合も、`latest` の上書きを許可する設定が反映されているか確認します。
 
 ```sh
-AWS_PROFILE=rails-x-terraform terraform -chdir=terraform init
+AWS_PROFILE=rails-x-terraform tf_init terraform
 AWS_PROFILE=rails-x-terraform terraform -chdir=terraform plan
 AWS_PROFILE=rails-x-terraform terraform -chdir=terraform apply
+```
+
+新規環境の Kamal 用 IAM は、Rails EC2 を作成して `ec2_instance_id` を確認してから適用します。
+EC2 を作り直した場合は ID を更新し、Kamal 用 IAM を再適用します。
+
+```sh
+AWS_PROFILE=rails-x-terraform terraform -chdir=terraform output -raw ec2_instance_id
+AWS_PROFILE=default terraform -chdir=terraform/iam/kamal plan
+AWS_PROFILE=default terraform -chdir=terraform/iam/kamal apply
 ```
 
 Terraform の出力から Kamal の接続先を設定します。
@@ -212,8 +247,8 @@ EC2 を作り直したときや、別のターミナルでデプロイすると�
 `AWS_PROFILE` には Session Manager の権限を持つプロファイルを指定します。以下は `rails-x-kamal` を使う例です。
 
 ```sh
-KAMAL_EC2_HOST=$(terraform -chdir=terraform output -raw ec2_instance_id) &&
-  repository_url=$(terraform -chdir=terraform output -raw ecr_repository_url) &&
+KAMAL_EC2_HOST=$(AWS_PROFILE=rails-x-terraform terraform -chdir=terraform output -raw ec2_instance_id) &&
+  repository_url=$(AWS_PROFILE=rails-x-terraform terraform -chdir=terraform output -raw ecr_repository_url) &&
   export KAMAL_EC2_HOST KAMAL_ECR_REGISTRY="${repository_url%%/*}" AWS_PROFILE=rails-x-kamal
 ```
 
@@ -287,7 +322,7 @@ bin/kamal deploy --skip-push --version "$version"
 RDS を検証するときは、`terraform/network.tf` と `terraform/rails.tf` の RDS 関連ブロックを戻し、
 管理者パスワードを `TF_VAR_rds_admin_password` で渡します。
 `rds_admin_profile` に、RDS と、この Terraform 構成に含まれる既存の EC2・VPC・IAM リソースの
-読み取りと変更、および ECR リポジトリの参照に必要な権限を持つ、有効な AWS プロファイル名を指定します。
+読み取りと変更、ECR リポジトリの参照、および Rails 基盤の S3 state とロックを操作する権限を持つ AWS プロファイル名を指定します。
 認証先のアカウント ID を確認してから実行します。
 
 ```sh
@@ -320,8 +355,8 @@ ECR も不要になった場合は、EC2 側を削除したあとに ECR 内の�
 削除対象を確認してから ECR を削除します。
 
 ```sh
-AWS_PROFILE=rails-x-terraform terraform -chdir=terraform/bootstrap plan -destroy
-AWS_PROFILE=rails-x-terraform terraform -chdir=terraform/bootstrap destroy
+AWS_PROFILE=rails-x-terraform terraform -chdir=terraform/bootstrap/ecr plan -destroy
+AWS_PROFILE=rails-x-terraform terraform -chdir=terraform/bootstrap/ecr destroy
 ```
 
 ## Check
