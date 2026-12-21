@@ -1,0 +1,9 @@
+#cloud-config
+"runcmd":
+- - "snap"
+  - "restart"
+  - "amazon-ssm-agent"
+"write_files":
+- "content": "{\"Agent\":{\"UseDualStackEndpoint\":true}}"
+  "path": "/etc/amazon/ssm/amazon-ssm-agent.json"
+  "permissions": "0644"

@@ -215,6 +215,10 @@ ruby -rjson -rsecurerandom -e 'STDOUT.write(JSON.generate(SECRET_KEY_BASE: Secur
 
 ### 2. ECR と EC2 を作る
 
+Rails EC2 は 8 GiB の gp3 ルートボリュームで常時稼働させます。
+インターネットへの外向き通信には IPv6 のみを使います。
+Kamal は Session Manager で SSH 接続し、IPv6 対応の ECR エンドポイントからイメージを取得します。
+
 既存の練習環境を引き継ぐ場合は、先に前節の手順で state の移行を確認します。
 別の作業ツリーでは、同じ AWS アカウントの `local.auto.tfvars` を用意して S3 バックエンドを初期化します。
 
