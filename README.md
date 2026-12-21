@@ -71,11 +71,11 @@ bin/kamal version
 | --- | --- |
 | `rails-x-terraform` | Rails 基盤と ECR の Terraform、およびその state の操作 |
 | `rails-x-kamal` | IAM ユーザー `Washizu` として ECR、Secrets Manager、Session Manager を利用 |
-| `default` | 初回セットアップ、Terraform 実行用 IAM、Kamal 用 IAM、state バケットの Terraform とその state の操作 |
+| `default` | 初回セットアップ、Terraform 実行用 IAM、Kamal 用 IAM、GitHub Actions デプロイ用 IAM、state バケットの Terraform とその state の操作 |
 
 #### Terraform の state を準備する
 
-5 つの構成は東京リージョンの `rails-x-tfstate-<AWSアカウントID>` に state を保存します。
+各構成は東京リージョンの `rails-x-tfstate-<AWSアカウントID>` に state を保存します。
 S3 のバージョニングで過去の state を保持し、Terraform は `.tflock` で同時操作を防ぎます。
 `rails-x-terraform` はこのバケット内のキーを一覧でき、Rails 基盤と ECR の state を読み書きできます。
 
@@ -85,14 +85,16 @@ S3 のバージョニングで過去の state を保持し、Terraform は `.tfl
 | `terraform/bootstrap/ecr/` | `rails-x/bootstrap/terraform.tfstate` |
 | `terraform/iam/terraform/` | `rails-x/iam/terraform/terraform.tfstate` |
 | `terraform/iam/kamal/` | `rails-x/iam/kamal/terraform.tfstate` |
+| `terraform/iam/github-actions/` | `rails-x/iam/github-actions/terraform.tfstate` |
 | `terraform/bootstrap/state-backend/` | `rails-x/state-backend/terraform.tfstate` |
 
-各構成の `local.auto.tfvars` に同じ `aws_account_id` を指定します。Kamal 用 IAM には
-Rails EC2 の `ec2_instance_id` も指定します。state と変数ファイルは Git の管理対象外です。
+各構成の `local.auto.tfvars` に同じ `aws_account_id` を指定します。Kamal 用 IAM と
+GitHub Actions デプロイ用 IAM には Rails EC2 の `ec2_instance_id` も指定します。
+state と変数ファイルは Git の管理対象外です。
 
 ```hcl
 aws_account_id  = "123456789012"
-ec2_instance_id = "i-0123456789abcdef0" # Kamal 用 IAM のみ
+ec2_instance_id = "i-0123456789abcdef0" # Kamal 用 IAM と GitHub Actions デプロイ用 IAM
 ```
 
 AWS アカウントを確認し、以下のコマンドを同じシェルで実行します。`tf_init` は S3 バックエンドの
@@ -316,6 +318,20 @@ GitHub の `production` 環境は `main` のみに制限します。環境の変
 `KAMAL_SSH_HOST_KEY`（信頼できる経路で取得した EC2 の SSH ホスト公開鍵）を
 設定します。Actions は OIDC で IAM ロールを引き受け、EC2 Instance Connect
 の一時鍵を使って Session Manager 経由で SSH 接続します。
+
+デプロイ用ロールと権限は `terraform/iam/github-actions/` で管理します。
+この構成では、アカウントに登録済みの GitHub OIDC プロバイダーを参照します。
+`ec2_instance_id` には GitHub の `KAMAL_EC2_HOST` と同じ値を指定します。
+上記の S3 初期化と同じシェルで、管理用の AWS プロファイルから実行します。
+
+```sh
+AWS_PROFILE=default tf_init terraform/iam/github-actions
+AWS_PROFILE=default terraform -chdir=terraform/iam/github-actions plan
+AWS_PROFILE=default terraform -chdir=terraform/iam/github-actions apply
+```
+
+既存のロールを初めて取り込む場合は、ロールとポリシーの 2 件が import 対象で、
+AWS リソースの作成・更新・削除がいずれも 0 件であることを確認します。
 
 手元から更新する場合は、デプロイするコードをコミットしてから実行します。
 Kamal は Git のコミットに対応するタグでイメージをビルドして公開します。
