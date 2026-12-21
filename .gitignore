@@ -34,4 +34,5 @@
 *.tfplan
 *.tfvars
 *.tfvars.json
+/terraform/bootstrap/state-backend/local_override.tf
 /.kamal/secret-key-base

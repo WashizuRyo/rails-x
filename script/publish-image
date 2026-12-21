@@ -22,7 +22,7 @@ if ! repository_url=$(aws ecr describe-repositories --region "$region" \
   --repository-names "$repository_name" --query 'repositories[0].repositoryUri' --output text 2>&1); then
   printf '%s\n' "$repository_url" >&2
   if [[ $repository_url == *'(RepositoryNotFoundException)'* ]]; then
-    echo "Check your AWS account, then run ./terraform/bootstrap/create_ecr.sh from the repository root." >&2
+    echo "Check your AWS account, then set up ECR with Terraform as described in README.md." >&2
   fi
   exit 1
 fi
