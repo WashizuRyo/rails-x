@@ -61,10 +61,12 @@ resource "aws_instance" "rails" {
   ami                         = "ami-05d02eb818f393198"
   instance_type               = "t4g.small"
   subnet_id                   = aws_subnet.public.id
-  associate_public_ip_address = true
+  associate_public_ip_address = false
+  ipv6_address_count          = 1
   vpc_security_group_ids      = [aws_security_group.rails.id]
   key_name                    = aws_key_pair.rails.key_name
   iam_instance_profile        = aws_iam_instance_profile.rails.name
+  user_data                   = file("${path.module}/cloud-init.yaml")
 
   depends_on = [
     aws_iam_role_policy.rails_ecr_pull,
@@ -83,7 +85,7 @@ resource "aws_instance" "rails" {
 
   root_block_device {
     volume_type = "gp3"
-    volume_size = 12
+    volume_size = 8
     encrypted   = true
   }
 }
@@ -92,12 +94,12 @@ output "ec2_instance_id" {
   value = aws_instance.rails.id
 }
 
-output "ec2_public_ip" {
-  value = aws_instance.rails.public_ip
+output "ec2_ipv6_address" {
+  value = one(aws_instance.rails.ipv6_addresses)
 }
 
 output "ecr_repository_url" {
-  value = data.aws_ecr_repository.rails.repository_url
+  value = "${data.aws_ecr_repository.rails.registry_id}.dkr-ecr.ap-northeast-1.on.aws/${data.aws_ecr_repository.rails.name}"
 }
 
 # Re-enable the commented RDS blocks after the EC2 smoke test.

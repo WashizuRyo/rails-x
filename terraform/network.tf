@@ -1,13 +1,15 @@
 resource "aws_vpc" "main" {
-  cidr_block           = "10.42.0.0/16"
-  enable_dns_support   = true
-  enable_dns_hostnames = true
+  cidr_block                       = "10.42.0.0/16"
+  enable_dns_support               = true
+  enable_dns_hostnames             = true
+  assign_generated_ipv6_cidr_block = true
 }
 
 resource "aws_subnet" "public" {
   vpc_id            = aws_vpc.main.id
   availability_zone = "ap-northeast-1a"
   cidr_block        = "10.42.1.0/24"
+  ipv6_cidr_block   = cidrsubnet(aws_vpc.main.ipv6_cidr_block, 8, 0)
 }
 
 # resource "aws_subnet" "database" {
@@ -21,7 +23,7 @@ resource "aws_subnet" "public" {
 #   cidr_block        = each.value
 # }
 
-resource "aws_internet_gateway" "main" {
+resource "aws_egress_only_internet_gateway" "main" {
   vpc_id = aws_vpc.main.id
 }
 
@@ -29,8 +31,8 @@ resource "aws_route_table" "public" {
   vpc_id = aws_vpc.main.id
 
   route {
-    cidr_block = "0.0.0.0/0"
-    gateway_id = aws_internet_gateway.main.id
+    ipv6_cidr_block        = "::/0"
+    egress_only_gateway_id = aws_egress_only_internet_gateway.main.id
   }
 }
 
@@ -46,7 +48,7 @@ resource "aws_security_group" "rails" {
 
 resource "aws_vpc_security_group_egress_rule" "rails" {
   security_group_id = aws_security_group.rails.id
-  cidr_ipv4         = "0.0.0.0/0"
+  cidr_ipv6         = "::/0"
   ip_protocol       = "-1"
 }
 
