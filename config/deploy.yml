@@ -1,6 +1,9 @@
 service: rails_x
 image: practice-terraform-rails
 minimum_version: 2.12.0
+<% if ENV["KAMAL_SECRETS_PATH"] %>
+secrets_path: <%= ENV.fetch("KAMAL_SECRETS_PATH").inspect %>
+<% end %>
 
 servers:
   web:
@@ -8,7 +11,11 @@ servers:
 
 ssh:
   user: ubuntu
+<% if ENV["KAMAL_SSH_CONFIG"] %>
+  config: <%= ENV.fetch("KAMAL_SSH_CONFIG").inspect %>
+<% else %>
   proxy_command: aws ssm start-session --region ap-northeast-1 --target %h --document-name AWS-StartSSHSession --parameters portNumber=%p
+<% end %>
 
 registry:
   server: <%= ENV.fetch("KAMAL_ECR_REGISTRY").inspect %>

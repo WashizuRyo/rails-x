@@ -302,7 +302,22 @@ aws ssm start-session --region ap-northeast-1 --target "$KAMAL_EC2_HOST" \
 
 ### 4. 更新とロールバック
 
-更新時は、デプロイするコードをコミットしてから実行します。
+PR が `main` にマージされると、GitHub Actions がマージ後のコミットで RuboCop と
+RSpec を実行します。両方が成功すると、コミット SHA の Arm64 イメージを ECR に
+公開し、Kamal で既存の EC2 に配布します。デプロイ開始時に `main` が先へ進んで
+いれば、その実行はスキップされます。
+
+失敗したデプロイは Actions の **Re-run failed jobs** で再実行できます。
+対象 SHA が引き続き `main` の先頭にあり、同じタグのイメージが ECR にあれば、
+そのイメージを再利用します。デプロイ完了時に EC2 上から `/up` の成功を確認します。
+
+GitHub の `production` 環境は `main` のみに制限します。環境の変数には
+`AWS_DEPLOY_ROLE_ARN`、`KAMAL_EC2_HOST`、`KAMAL_ECR_REGISTRY`、
+`KAMAL_SSH_HOST_KEY`（信頼できる経路で取得した EC2 の SSH ホスト公開鍵）を
+設定します。Actions は OIDC で IAM ロールを引き受け、EC2 Instance Connect
+の一時鍵を使って Session Manager 経由で SSH 接続します。
+
+手元から更新する場合は、デプロイするコードをコミットしてから実行します。
 Kamal は Git のコミットに対応するタグでイメージをビルドして公開します。
 同じタグがすでに ECR にある場合は、公開済みイメージを使う手順に進みます。
 
