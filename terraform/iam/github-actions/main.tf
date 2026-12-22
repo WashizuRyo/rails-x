@@ -25,15 +25,9 @@ provider "aws" {
 }
 
 locals {
-  region = "ap-northeast-1"
-
+  region           = "ap-northeast-1"
   github_oidc_host = "token.actions.githubusercontent.com"
-  # GitHub's immutable subject includes the repository owner and repository IDs.
-  deploy_subject = "repo:WashizuRyo@124658697/rails-x@1396953156:environment:production"
-
-  instance_arn   = "arn:aws:ec2:${local.region}:${var.aws_account_id}:instance/${var.ec2_instance_id}"
-  repository_arn = "arn:aws:ecr:${local.region}:${var.aws_account_id}:repository/practice-terraform-rails"
-  sessions_arn   = "arn:aws:ssm:${local.region}:${var.aws_account_id}:session/*"
+  instance_arn     = "arn:aws:ec2:${local.region}:${var.aws_account_id}:instance/${var.ec2_instance_id}"
 }
 
 data "aws_iam_openid_connect_provider" "github" {
@@ -57,9 +51,10 @@ resource "aws_iam_role" "github_deploy" {
       }
       Action = "sts:AssumeRoleWithWebIdentity"
       Condition = {
+        # GitHub's immutable subject includes the repository owner and repository IDs.
         StringEquals = {
           "${local.github_oidc_host}:aud" = "sts.amazonaws.com"
-          "${local.github_oidc_host}:sub" = local.deploy_subject
+          "${local.github_oidc_host}:sub" = "repo:WashizuRyo@124658697/rails-x@1396953156:environment:production"
         }
       }
     }]
@@ -91,7 +86,7 @@ resource "aws_iam_role_policy" "production_deploy" {
           "ecr:CompleteLayerUpload",
           "ecr:PutImage",
         ]
-        Resource = local.repository_arn
+        Resource = "arn:aws:ecr:${local.region}:${var.aws_account_id}:repository/practice-terraform-rails"
       },
       {
         Effect   = "Allow"
@@ -115,7 +110,7 @@ resource "aws_iam_role_policy" "production_deploy" {
       {
         Effect    = "Allow"
         Action    = ["ssmmessages:OpenDataChannel", "ssm:TerminateSession"]
-        Resource  = local.sessions_arn
+        Resource  = "arn:aws:ssm:${local.region}:${var.aws_account_id}:session/*"
         Condition = { StringEquals = { "ssm:resourceTag/aws:ssmmessages:session-id" = "$${aws:userid}" } }
       },
     ]
