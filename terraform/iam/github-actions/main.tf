@@ -30,14 +30,6 @@ locals {
   instance_arn     = "arn:aws:ec2:${local.region}:${var.aws_account_id}:instance/${var.ec2_instance_id}"
 }
 
-data "aws_iam_openid_connect_provider" "github" {
-  arn = "arn:aws:iam::${var.aws_account_id}:oidc-provider/${local.github_oidc_host}"
-}
-
-data "aws_secretsmanager_secret" "production" {
-  name = "rails-x/production"
-}
-
 resource "aws_iam_role" "github_deploy" {
   name        = "rails-x-github-deploy"
   description = "Rails X main production deployments from GitHub Actions"
@@ -47,7 +39,7 @@ resource "aws_iam_role" "github_deploy" {
     Statement = [{
       Effect = "Allow"
       Principal = {
-        Federated = data.aws_iam_openid_connect_provider.github.arn
+        Federated = "arn:aws:iam::${var.aws_account_id}:oidc-provider/${local.github_oidc_host}"
       }
       Action = "sts:AssumeRoleWithWebIdentity"
       Condition = {
@@ -91,7 +83,7 @@ resource "aws_iam_role_policy" "production_deploy" {
       {
         Effect   = "Allow"
         Action   = "secretsmanager:GetSecretValue"
-        Resource = data.aws_secretsmanager_secret.production.arn
+        Resource = "arn:aws:secretsmanager:${local.region}:${var.aws_account_id}:secret:rails-x/production-bDbBoc"
       },
       {
         Effect    = "Allow"
