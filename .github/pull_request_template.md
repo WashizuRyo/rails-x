@@ -1,20 +1,22 @@
 <!--
-PRタイトルは「<prefix>: <変更内容>」の形式にする。
-例: feat: 投稿作成機能を追加
-例: fix: 空の本文で投稿できる不具合を修正
-prefixはREADMEの一覧から変更内容に合うものを選ぶ。
-PR本文の各セクションは、文章を段落にまとめて書く。
-PR作成後に変更を加えた場合も、最新の差分全体と検証結果に合わせてPRタイトルと本文を更新する。
+Write the PR title and body in Japanese, including the section headings.
+Use the title format `<prefix>: <summary>` and choose a prefix from the README.
+
+Avoid terminology introduced or agreed on in AI agent sessions unless it is already established in the project. Write the PR so reviewers can understand it without seeing those sessions.
 -->
 
-## 変更内容
-<!-- 解決する問題と変更後の挙動を文章で説明する。 -->
+## Changes
+<!--
+Explain the problem and the resulting behavior.
+Use paragraphs in each section except Verification.
+After making changes to an open PR, update its title and body to reflect the full diff and the latest verification results.
+-->
 
-## 関連Issue
+## Related Issue
 <!-- Closes #123 -->
 
-## 検証結果
-<!-- Issueの完了条件に対応する検証結果を文章で説明する。未実施・失敗があれば理由も書く。 -->
+## Verification
+<!-- Report verification against the issue's acceptance criteria. Bullet points are fine. Explain any skipped or failed checks. -->
 
-## 補足
-<!-- 残る制約やレビュー時に確認してほしいこと。なければ「なし」。 -->
+## Additional Notes
+<!-- Note any remaining limitations or anything reviewers should check. If there is nothing to add, say so. -->
