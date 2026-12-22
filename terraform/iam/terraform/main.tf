@@ -93,10 +93,13 @@ resource "aws_iam_role_policy" "infrastructure" {
         Effect = "Allow"
         Action = [
           "ecr:CreateRepository",
+          "ecr:DeleteLifecyclePolicy",
           "ecr:DeleteRepository",
           "ecr:DescribeRepositories",
+          "ecr:GetLifecyclePolicy",
           "ecr:ListTagsForResource",
           "ecr:PutImageTagMutability",
+          "ecr:PutLifecyclePolicy",
           "ecr:TagResource",
           "ecr:UntagResource",
         ]

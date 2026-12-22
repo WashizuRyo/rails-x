@@ -35,3 +35,22 @@ resource "aws_ecr_repository" "rails" {
     filter_type = "WILDCARD"
   }
 }
+
+resource "aws_ecr_lifecycle_policy" "rails" {
+  repository = aws_ecr_repository.rails.name
+
+  policy = jsonencode({
+    rules = [{
+      rulePriority = 1
+      description  = "Retain the three most recently pushed images"
+      selection = {
+        tagStatus   = "any"
+        countType   = "imageCountMoreThan"
+        countNumber = 3
+      }
+      action = {
+        type = "expire"
+      }
+    }]
+  })
+}
