@@ -16,7 +16,7 @@ variable "aws_account_id" {
 
 variable "ec2_instance_id" {
   type        = string
-  description = "Production Rails EC2 instance ID, matching KAMAL_EC2_HOST in GitHub."
+  description = "Production Rails EC2 instance ID, matching KAMAL_EC2_INSTANCE_ID in GitHub."
 }
 
 provider "aws" {
