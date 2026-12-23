@@ -95,6 +95,7 @@ resource "aws_iam_role_policy" "infrastructure" {
           "ecr:CreateRepository",
           "ecr:DeleteLifecyclePolicy",
           "ecr:DeleteRepository",
+          "ecr:DescribeImages",
           "ecr:DescribeRepositories",
           "ecr:GetLifecyclePolicy",
           "ecr:ListTagsForResource",
