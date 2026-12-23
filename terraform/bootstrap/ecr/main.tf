@@ -26,14 +26,8 @@ provider "aws" {
 }
 
 resource "aws_ecr_repository" "rails" {
-  name = "practice-terraform-rails"
-  # Kamal updates latest on each build and uses immutable version tags for deploys.
-  image_tag_mutability = "IMMUTABLE_WITH_EXCLUSION"
-
-  image_tag_mutability_exclusion_filter {
-    filter      = "latest"
-    filter_type = "WILDCARD"
-  }
+  name                 = "practice-terraform-rails"
+  image_tag_mutability = "IMMUTABLE"
 }
 
 resource "aws_ecr_lifecycle_policy" "rails" {

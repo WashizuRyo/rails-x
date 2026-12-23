@@ -83,8 +83,8 @@ S3 のバージョニングで過去の state を保持し、Terraform は `.tfl
 | --- | --- |
 | `terraform/` | `rails-x/terraform.tfstate` |
 | `terraform/bootstrap/ecr/` | `rails-x/bootstrap/terraform.tfstate` |
-| `terraform/iam/terraform/` | `rails-x/iam/terraform/terraform.tfstate` |
-| `terraform/iam/kamal/` | `rails-x/iam/kamal/terraform.tfstate` |
+| `terraform/iam/local/terraform/` | `rails-x/iam/local/terraform/terraform.tfstate` |
+| `terraform/iam/local/kamal/` | `rails-x/iam/local/kamal/terraform.tfstate` |
 | `terraform/iam/github-actions/` | `rails-x/iam/github-actions/terraform.tfstate` |
 | `terraform/bootstrap/state-backend/` | `rails-x/state-backend/terraform.tfstate` |
 
@@ -136,7 +136,7 @@ AWS_PROFILE=default terraform -chdir="$state_backend_dir" init &&
 バックアップしてから、対応するディレクトリに `terraform.tfstate` としてコピーします。
 
 - 以前の ECR の state は `terraform/bootstrap/terraform.tfstate` にあります。移行先の構成は `terraform/bootstrap/ecr/` です。
-- 旧 IAM 構成の `terraform/iam/terraform.tfstate` がある場合は、管理対象を確認して Kamal 用 IAM の `terraform/iam/kamal/` に引き継ぎます。
+- 旧 IAM 構成の `terraform/iam/terraform.tfstate` がある場合は、管理対象を確認して Kamal 用 IAM の `terraform/iam/local/kamal/` に引き継ぎます。
 - Rails 基盤の state は `terraform/` に引き継ぎます。既存 state がない構成は S3 バックエンドを新規初期化します。
 
 state をコピーした構成ごとに `terraform state list -state="<バックアップのパス>"` で移行元のアドレスを記録し、
@@ -146,12 +146,14 @@ state をコピーした構成ごとに `terraform state list -state="<バック
 
 #### IAM と AWS プロファイルを用意する
 
+手元から Terraform や Kamal を実行するための IAM は `terraform/iam/local/` 配下で管理します。
+
 初回はバケット作成後に Terraform 実行用 IAM の差分を確認して適用します。
 
 ```sh
-AWS_PROFILE=default tf_init terraform/iam/terraform
-AWS_PROFILE=default terraform -chdir=terraform/iam/terraform plan
-AWS_PROFILE=default terraform -chdir=terraform/iam/terraform apply
+AWS_PROFILE=default tf_init terraform/iam/local/terraform
+AWS_PROFILE=default terraform -chdir=terraform/iam/local/terraform plan
+AWS_PROFILE=default terraform -chdir=terraform/iam/local/terraform apply
 ```
 
 既存の `practice-terraform-rails-ec2` ロールがある環境では、Terraform 実行ロールを使い始める前に、
@@ -192,7 +194,7 @@ aws sts get-caller-identity --profile rails-x-kamal --query Arn --output text
 Kamal 用 IAM と state 用バケットの構成は `default` で初期化します。
 
 ```sh
-AWS_PROFILE=default tf_init terraform/iam/kamal
+AWS_PROFILE=default tf_init terraform/iam/local/kamal
 AWS_PROFILE=default tf_init terraform/bootstrap/state-backend
 ```
 
@@ -231,7 +233,7 @@ AWS_PROFILE=rails-x-terraform terraform -chdir=terraform/bootstrap/ecr apply
 ```
 
 初回は `practice-terraform-rails` の作成を確認して承認します。
-すでに ECR を管理している場合も、`latest` の上書きを許可する設定が反映されているか確認します。
+既存の ECR では、タグの上書きを禁止する `IMMUTABLE` が設定されていることを確認します。
 
 ```sh
 AWS_PROFILE=rails-x-terraform tf_init terraform
@@ -244,8 +246,8 @@ EC2 を作り直した場合は ID を更新し、Kamal 用 IAM を再適用し�
 
 ```sh
 AWS_PROFILE=rails-x-terraform terraform -chdir=terraform output -raw ec2_instance_id
-AWS_PROFILE=default terraform -chdir=terraform/iam/kamal plan
-AWS_PROFILE=default terraform -chdir=terraform/iam/kamal apply
+AWS_PROFILE=default terraform -chdir=terraform/iam/local/kamal plan
+AWS_PROFILE=default terraform -chdir=terraform/iam/local/kamal apply
 ```
 
 Terraform の出力から Kamal の接続先を設定します。
@@ -274,19 +276,24 @@ bin/kamal server exec --raw 'id -un'
 
 ### 3. 初回デプロイと起動確認
 
-Mac で Docker を起動し、デプロイするコードをコミットした状態で実行します。
-`bin/kamal setup` が、Docker が未導入の EC2 に Session Manager 経由で SSH 接続して Docker をセットアップし、
-イメージをビルド、公開、起動します。Docker の初期化には SSH ユーザーのパスワードなしの sudo が必要です。
+ECR に公開済みの Arm64 イメージのコミット SHA を `version` に指定します。
+初回などで対象の SHA が ECR にない場合は、対象コミットをチェックアウトし、作業ツリーをきれいにした状態で、
+Mac の Docker を起動して SHA タグだけでビルド・公開します。
 
 ```sh
-bin/kamal setup
+version=$(git rev-parse HEAD) &&
+  aws ecr get-login-password --region ap-northeast-1 |
+    docker login --username AWS --password-stdin "$KAMAL_ECR_REGISTRY" &&
+  docker buildx build --platform linux/arm64 --provenance=false --push \
+    --tag "$KAMAL_ECR_REGISTRY/practice-terraform-rails:$version" .
 ```
 
-すでに公開したイメージを新しい EC2 に配布する場合は、タグを指定してビルドと push を省けます。
-`version` は ECR に存在するタグに置き換えます。
+`bin/kamal setup` は Session Manager 経由で EC2 に接続し、Docker をセットアップして、
+指定したイメージを取得・起動します。Docker の初期化には SSH ユーザーのパスワードなしの sudo が必要です。
+`YOUR_PUBLISHED_COMMIT_SHA` を公開済みイメージのコミット SHA に置き換えます。
 
 ```sh
-version=YOUR_PUBLISHED_TAG
+version=YOUR_PUBLISHED_COMMIT_SHA
 bin/kamal setup --skip-push --version "$version"
 ```
 
@@ -332,18 +339,11 @@ AWS_PROFILE=default terraform -chdir=terraform/iam/github-actions apply
 
 既存のロールとポリシーは、この構成の S3 state に取り込み済みです。
 
-手元から更新する場合は、デプロイするコードをコミットしてから実行します。
-Kamal は Git のコミットに対応するタグでイメージをビルドして公開します。
-同じタグがすでに ECR にある場合は、公開済みイメージを使う手順に進みます。
+手元から再デプロイする場合は、ECR に公開済みのコミット SHA を指定します。
+対象の SHA が未公開なら、初回デプロイと同じ手順で SHA タグのイメージを公開します。
 
 ```sh
-bin/kamal deploy
-```
-
-公開済みタグの再デプロイや、以前のコンテナへの切り戻しには、対象のタグを指定します。
-
-```sh
-version=YOUR_PUBLISHED_TAG
+version=YOUR_PUBLISHED_COMMIT_SHA
 bin/kamal deploy --skip-push --version "$version"
 ```
 
