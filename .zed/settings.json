@@ -1,4 +1,7 @@
 {
+  "file_types": {
+    "YAML+ERB": ["**/config/deploy.yml"]
+  },
   "languages": {
     "Ruby": {
       "language_servers": [

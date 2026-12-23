@@ -44,14 +44,14 @@ Portless を使わずに起動する場合は、`bin/rails server` を実行し�
 ## AWS へのデプロイ
 
 Terraform で AWS に学習用の環境を作り、Kamal で Rails をデプロイします。
-Arm64 イメージをコミット SHA のタグで ECR に公開し、Kamal で EC2 にデプロイします。
+Kamal で Arm64 イメージを ECR に公開し、コミット SHA を指定して EC2 にデプロイします。
 Mac から Session Manager のポートフォワードで `/up` の応答を確認します。
 
 | 項目 | 構成 |
 | --- | --- |
 | AWS | 東京リージョン（`ap-northeast-1`） |
 | EC2 | `t4g.small`（Arm、2 GiB）、Ubuntu 24.04、暗号化した `gp3` 12 GiB |
-| ECR | `practice-terraform-rails`。タグの上書きは禁止（`IMMUTABLE`） |
+| ECR | `practice-terraform-rails`。`latest` のみ上書き可能（`IMMUTABLE_WITH_EXCLUSION`） |
 | 接続 | EC2 のセキュリティグループに受信ルールなし。Kamal は Session Manager 経由で SSH 接続し、Kamal Proxy は EC2 上の `127.0.0.1:3000` で待ち受け |
 | RDS | 検証用コードを `terraform/network.tf` と `terraform/rails.tf` にコメントアウトして保存 |
 
@@ -260,7 +260,8 @@ AWS_PROFILE=rails-x-terraform terraform -chdir=terraform/bootstrap/ecr apply
 ```
 
 初回は `practice-terraform-rails` の作成を確認して承認します。
-既存の ECR では、タグの上書きを禁止する `IMMUTABLE` が設定されていることを確認します。
+既存の ECR では、Kamal が更新する `latest` だけが上書きでき、コミット SHA のタグは
+上書きできないことを確認します。
 
 ```sh
 AWS_PROFILE=rails-x-terraform tf_init terraform
@@ -282,16 +283,17 @@ EC2 を作り直したときや、別のターミナルでデプロイすると�
 `AWS_PROFILE` には Session Manager の権限を持つプロファイルを指定します。以下は `rails-x-kamal` を使う例です。
 
 ```sh
-KAMAL_EC2_HOST=$(AWS_PROFILE=rails-x-terraform terraform -chdir=terraform output -raw ec2_instance_id) &&
+KAMAL_EC2_INSTANCE_ID=$(AWS_PROFILE=rails-x-terraform terraform -chdir=terraform output -raw ec2_instance_id) &&
   repository_url=$(AWS_PROFILE=rails-x-terraform terraform -chdir=terraform output -raw ecr_repository_url) &&
-  export KAMAL_EC2_HOST KAMAL_ECR_REGISTRY="${repository_url%%/*}" AWS_PROFILE=rails-x-kamal
+  export KAMAL_EC2_INSTANCE_ID KAMAL_ECR_REGISTRY="${repository_url%%/*}" \
+    KAMAL_ECR_REPOSITORY="${repository_url#*/}" AWS_PROFILE=rails-x-kamal
 ```
 
 EC2 の手動管理は Session Manager のシェルを使います。初回起動直後に `TargetNotConnected` が出た場合は、
 Ubuntu に同梱されている SSM Agent の登録を待ってから再実行します。
 
 ```sh
-aws ssm start-session --region ap-northeast-1 --target "$KAMAL_EC2_HOST"
+aws ssm start-session --region ap-northeast-1 --target "$KAMAL_EC2_INSTANCE_ID"
 ```
 
 初回は EC2 側で `sudo cloud-init status --wait` を実行し、初期化が終わったら `exit` で Mac に戻ります。
@@ -305,14 +307,12 @@ bin/kamal server exec --raw 'id -un'
 
 ECR に公開済みの Arm64 イメージのコミット SHA を `version` に指定します。
 初回などで対象の SHA が ECR にない場合は、対象コミットをチェックアウトし、作業ツリーをきれいにした状態で、
-Mac の Docker を起動して SHA タグだけでビルド・公開します。
+Mac の Docker を起動し、Kamal のビルド設定で公開します。Kamal はコミット SHA と
+`latest` の両方のタグを付けます。
 
 ```sh
 version=$(git rev-parse HEAD) &&
-  aws ecr get-login-password --region ap-northeast-1 |
-    docker login --username AWS --password-stdin "$KAMAL_ECR_REGISTRY" &&
-  docker buildx build --platform linux/arm64 --provenance=false --push \
-    --tag "$KAMAL_ECR_REGISTRY/practice-terraform-rails:$version" .
+  bin/kamal build push --version "$version"
 ```
 
 `bin/kamal setup` は Session Manager 経由で EC2 に接続し、Docker をセットアップして、
@@ -328,7 +328,7 @@ Kamal Proxy は新しいコンテナの `/up` が成功してから転送先を�
 Mac から確認するには、Session Manager のポートフォワードを開きます。
 
 ```sh
-aws ssm start-session --region ap-northeast-1 --target "$KAMAL_EC2_HOST" \
+aws ssm start-session --region ap-northeast-1 --target "$KAMAL_EC2_INSTANCE_ID" \
   --document-name AWS-StartPortForwardingSession \
   --parameters portNumber=3000,localPortNumber=3000
 ```
@@ -338,24 +338,30 @@ aws ssm start-session --region ap-northeast-1 --target "$KAMAL_EC2_HOST" \
 
 ### 4. 更新とロールバック
 
-PR が `main` にマージされると、GitHub Actions がマージ後のコミットで RuboCop と
-RSpec を実行します。両方が成功すると、コミット SHA の Arm64 イメージを ECR に
-公開し、Kamal で既存の EC2 に配布します。デプロイ開始時に `main` が先へ進んで
-いれば、その実行はスキップされます。
+PR と `main` への push で、**CI** が GitHub Actions の lockfile を検証してから
+RuboCop と RSpec を実行します。自分でワークフローの `uses:` を変更したときは、
+リポジトリルートで `gh actions-lock` を実行し、生成された
+`.github/workflows/actions.lock` を同じ変更に含めます。
 
-失敗したデプロイは Actions の **Re-run failed jobs** で再実行できます。
+`main` への push の CI が成功すると、**Deploy to production** が、検証済みのコミット
+SHA の Arm64 イメージを Kamal で ECR に公開し、その SHA を指定して既存の EC2 に配布します。
+デプロイ開始時に `main` が先へ進んでいれば、その実行はスキップされます。
+
+失敗したデプロイは **Deploy to production** の **Re-run failed jobs** で再実行できます。
 対象 SHA が引き続き `main` の先頭にあり、同じタグのイメージが ECR にあれば、
-そのイメージを再利用します。デプロイ完了時に EC2 上から `/up` の成功を確認します。
+そのイメージを再利用します。
 
 GitHub の `production` 環境は `main` のみに制限します。環境の変数には
-`AWS_DEPLOY_ROLE_ARN`、`KAMAL_EC2_HOST`、`KAMAL_ECR_REGISTRY`、
+`AWS_DEPLOY_ROLE_ARN`、`KAMAL_EC2_INSTANCE_ID`、`KAMAL_ECR_REGISTRY`、`KAMAL_ECR_REPOSITORY`、
 `KAMAL_SSH_HOST_KEY`（信頼できる経路で取得した EC2 の SSH ホスト公開鍵）を
 設定します。Actions は OIDC で IAM ロールを引き受け、EC2 Instance Connect
 の一時鍵を使って Session Manager 経由で SSH 接続します。
+`KAMAL_ECR_REPOSITORY` には Terraform が作成した ECR リポジトリの名前
+（現在は `practice-terraform-rails`）を指定します。
 
 デプロイ用ロールと権限は `terraform/iam/github-actions/` で管理します。
 この構成では、アカウントに登録済みの GitHub OIDC プロバイダーを参照します。
-`ec2_instance_id` には GitHub の `KAMAL_EC2_HOST` と同じ値を指定します。
+`ec2_instance_id` には GitHub の `KAMAL_EC2_INSTANCE_ID` と同じ値を指定します。
 上記の S3 初期化と同じシェルで、管理用の AWS プロファイルから実行します。
 
 ```sh

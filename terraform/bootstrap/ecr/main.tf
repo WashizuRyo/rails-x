@@ -27,7 +27,12 @@ provider "aws" {
 
 resource "aws_ecr_repository" "rails" {
   name                 = "practice-terraform-rails"
-  image_tag_mutability = "IMMUTABLE"
+  image_tag_mutability = "IMMUTABLE_WITH_EXCLUSION"
+
+  image_tag_mutability_exclusion_filter {
+    filter      = "latest"
+    filter_type = "WILDCARD"
+  }
 }
 
 resource "aws_ecr_lifecycle_policy" "rails" {

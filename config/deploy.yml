@@ -1,5 +1,5 @@
 service: rails_x
-image: practice-terraform-rails
+image: <%= ENV.fetch("KAMAL_ECR_REPOSITORY").inspect %>
 minimum_version: 2.12.0
 <% if ENV["KAMAL_SECRETS_PATH"] %>
 secrets_path: <%= ENV.fetch("KAMAL_SECRETS_PATH").inspect %>
@@ -7,10 +7,11 @@ secrets_path: <%= ENV.fetch("KAMAL_SECRETS_PATH").inspect %>
 
 servers:
   web:
-    - <%= ENV.fetch("KAMAL_EC2_HOST").inspect %>
+    - <%= ENV.fetch("KAMAL_EC2_INSTANCE_ID").inspect %>
 
 ssh:
   user: ubuntu
+  port: 22
 <% if ENV["KAMAL_SSH_CONFIG"] %>
   config: <%= ENV.fetch("KAMAL_SSH_CONFIG").inspect %>
 <% else %>
@@ -21,10 +22,11 @@ registry:
   server: <%= ENV.fetch("KAMAL_ECR_REGISTRY").inspect %>
   username: AWS
   password:
-    - REGISTRY_PASSWORD
+    - KAMAL_REGISTRY_PASSWORD
 
 builder:
   arch: arm64
+  provenance: false
 
 proxy:
   app_port: 3000
@@ -37,7 +39,7 @@ proxy:
 
 env:
   secret:
-    - SECRET_KEY_BASE
+    - "SECRET_KEY_BASE:KAMAL_SECRET_KEY_BASE"
 
 aliases:
   console: app exec --interactive --reuse "bin/rails console"
