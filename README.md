@@ -144,6 +144,26 @@ state をコピーした構成ごとに `terraform state list -state="<バック
 `AWS_PROFILE=default terraform -chdir="<構成ディレクトリ>" state list` を実行して、同じアドレスが
 表示されることを確認します。既存 state がない構成の初期化では `-migrate-state` を省略します。
 
+#### 手元用 IAM の S3 state を移行する
+
+旧構成で管理していた AWS アカウントでは、Kamal 用と Terraform 実行用の state をそれぞれ S3 の新しいキーへ移行します。
+対象構成の `apply` を一時停止し、同じバケットで `rails-x/iam/<名前>/terraform.tfstate` が存在し、
+表の移行先キーが空であることを確認します。移行先に現行の state がある場合は、通常の `tf_init` で接続します。
+移行済みのアカウントで旧キーの設定が作業ツリーに残っている場合は、`tf_init` に `-reconfigure` を付けて切り替えます。
+
+未移行の場合は、新しい作業ツリーで、`name=kamal` と `name=terraform` のそれぞれについて次を実行します。
+移行時に Terraform が表示する移行先を確認して承認し、前後の `state list` が一致することと `plan` の差分がないことを確認します。
+
+```sh
+name=kamal
+iam_directory="terraform/iam/local/$name"
+AWS_PROFILE=default tf_init "$iam_directory" -backend-config="key=rails-x/iam/$name/terraform.tfstate" &&
+  AWS_PROFILE=default terraform -chdir="$iam_directory" state list &&
+  AWS_PROFILE=default tf_init "$iam_directory" -migrate-state &&
+  AWS_PROFILE=default terraform -chdir="$iam_directory" state list &&
+  AWS_PROFILE=default terraform -chdir="$iam_directory" plan
+```
+
 #### IAM と AWS プロファイルを用意する
 
 手元から Terraform や Kamal を実行するための IAM は `terraform/iam/local/` 配下で管理します。
