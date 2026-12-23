@@ -44,14 +44,14 @@ Portless を使わずに起動する場合は、`bin/rails server` を実行し�
 ## AWS へのデプロイ
 
 Terraform で AWS に学習用の環境を作り、Kamal で Rails をデプロイします。
-Kamal が Mac で Arm64 イメージをビルドし、ECR に公開して EC2 で起動します。
+Arm64 イメージをコミット SHA のタグで ECR に公開し、Kamal で EC2 にデプロイします。
 Mac から Session Manager のポートフォワードで `/up` の応答を確認します。
 
 | 項目 | 構成 |
 | --- | --- |
 | AWS | 東京リージョン（`ap-northeast-1`） |
 | EC2 | `t4g.small`（Arm、2 GiB）、Ubuntu 24.04、暗号化した `gp3` 12 GiB |
-| ECR | `practice-terraform-rails`。上書きできるタグは `latest` のみ |
+| ECR | `practice-terraform-rails`。タグの上書きは禁止（`IMMUTABLE`） |
 | 接続 | EC2 のセキュリティグループに受信ルールなし。Kamal は Session Manager 経由で SSH 接続し、Kamal Proxy は EC2 上の `127.0.0.1:3000` で待ち受け |
 | RDS | 検証用コードを `terraform/network.tf` と `terraform/rails.tf` にコメントアウトして保存 |
 
