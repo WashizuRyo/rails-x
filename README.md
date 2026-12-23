@@ -147,12 +147,14 @@ state をコピーした構成ごとに `terraform state list -state="<バック
 #### 手元用 IAM の S3 state を移行する
 
 旧構成で管理していた AWS アカウントでは、Kamal 用と Terraform 実行用の state をそれぞれ S3 の新しいキーへ移行します。
+この手順を実行する前に、作業ツリーを `terraform/iam/local/` があるリビジョンに更新します。
+移行後は `terraform/iam/local/` の構成から操作し、旧ディレクトリでは `apply` を実行しないでください。
 対象構成の `apply` を一時停止し、同じバケットで `rails-x/iam/<名前>/terraform.tfstate` が存在し、
 表の移行先キーが空であることを確認します。移行先に現行の state がある場合は、通常の `tf_init` で接続します。
 移行済みのアカウントで旧キーの設定が作業ツリーに残っている場合は、`tf_init` に `-reconfigure` を付けて切り替えます。
 
 未移行の場合は、新しい作業ツリーで、`name=kamal` と `name=terraform` のそれぞれについて次を実行します。
-移行時に Terraform が表示する移行先を確認して承認し、前後の `state list` が一致することと `plan` の差分がないことを確認します。
+移行時に Terraform が表示する移行先を確認して承認し、前後の `state list` が一致することを確認します。
 
 ```sh
 name=kamal
@@ -163,6 +165,10 @@ AWS_PROFILE=default tf_init "$iam_directory" -backend-config="key=rails-x/iam/$n
   AWS_PROFILE=default terraform -chdir="$iam_directory" state list &&
   AWS_PROFILE=default terraform -chdir="$iam_directory" plan
 ```
+
+Kamal 用 IAM の `plan` は差分なしが想定です。Terraform 実行用 IAM でまだ反映されていない場合は、
+`practice-terraform-rails` に対する `ecr:DescribeImages` の追加が、既存の IAM ポリシーの更新として表示されます。
+その更新だけであることを確認し、次節の Terraform 実行用 IAM の `apply` を実行してから `plan` で差分がないことを確認します。
 
 #### IAM と AWS プロファイルを用意する
 
