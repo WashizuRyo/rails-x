@@ -154,7 +154,8 @@ state をコピーした構成ごとに `terraform state list -state="<バック
 移行済みのアカウントで旧キーの設定が作業ツリーに残っている場合は、`tf_init` に `-reconfigure` を付けて切り替えます。
 
 未移行の場合は、新しい作業ツリーで、`name=kamal` と `name=terraform` のそれぞれについて次を実行します。
-移行時に Terraform が表示する移行先を確認して承認し、前後の `state list` が一致することを確認します。
+実行前に `account_id` が対象の AWS アカウント ID と一致し、対象ディレクトリの `backend.tf` の `key` が表の移行先と一致することを確認します。
+`-migrate-state` の確認プロンプトでコピーを承認し、前後の `state list` が一致することを確認します。
 
 ```sh
 name=kamal
