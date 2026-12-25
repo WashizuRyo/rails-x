@@ -411,12 +411,13 @@ Terraform の PR を適用してから別の PR でマージします。
 
 #### 初回設定
 
+先に GitHub に `terraform` 環境を作り、**Required reviewers** に承認者を追加して、デプロイできるブランチを `main` のみに制限します。
+**Prevent self-review** は、1 人で運用する場合は無効にします。
+
 前節の手順で `terraform/iam/github-actions/` を適用し、`rails-x-github-terraform-plan` と
 `rails-x-github-terraform-apply` のロールを作ります。`plan` 用は読み取り専用で、`apply` 用は
 GitHub の `terraform` 環境のジョブだけが引き受けられます。
-
-GitHub に `terraform` 環境を作り、**Required reviewers** に承認者を追加して、デプロイできるブランチを `main` のみに制限します。
-**Prevent self-review** は、1 人で運用する場合は無効にします。
+承認と `main` への限定は環境の設定だけで効くため、環境を保護する前にロールを作らないでください。
 
 リポジトリの Actions secrets に次の値を登録します。ログで伏せるため、変数ではなく secrets を使います。
 
