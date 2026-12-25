@@ -1,0 +1,134 @@
+locals {
+  github_subject   = "repo:WashizuRyo@124658697/rails-x@1396953156"
+  state_bucket_arn = "arn:aws:s3:::rails-x-tfstate-${var.aws_account_id}"
+
+  terraform_state_arns = [
+    "${local.state_bucket_arn}/rails-x/terraform.tfstate",
+    "${local.state_bucket_arn}/rails-x/bootstrap/terraform.tfstate",
+  ]
+
+  terraform_role_subjects = {
+    # Pull requests can run unreviewed code, so this role must stay read-only.
+    plan = [
+      "${local.github_subject}:pull_request",
+      "${local.github_subject}:ref:refs/heads/main",
+    ]
+    # The terraform environment requires approval and only accepts main.
+    apply = ["${local.github_subject}:environment:terraform"]
+  }
+}
+
+resource "aws_iam_role" "github_terraform" {
+  for_each = local.terraform_role_subjects
+
+  name        = "rails-x-github-terraform-${each.key}"
+  description = "Rails X Terraform ${each.key} from GitHub Actions"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Principal = {
+        Federated = "arn:aws:iam::${var.aws_account_id}:oidc-provider/${local.github_oidc_host}"
+      }
+      Action = "sts:AssumeRoleWithWebIdentity"
+      Condition = {
+        StringEquals = {
+          "${local.github_oidc_host}:aud" = "sts.amazonaws.com"
+          "${local.github_oidc_host}:sub" = each.value
+        }
+      }
+    }]
+  })
+}
+
+resource "aws_iam_role_policy" "terraform_plan" {
+  name = "RailsXTerraformPlan"
+  role = aws_iam_role.github_terraform["plan"].name
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect    = "Allow"
+        Action    = "ec2:Describe*"
+        Resource  = "*"
+        Condition = { StringEquals = { "aws:RequestedRegion" = local.region } }
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "ecr:DescribeImages",
+          "ecr:DescribeRepositories",
+          "ecr:GetLifecyclePolicy",
+          "ecr:ListTagsForResource",
+        ]
+        Resource = "arn:aws:ecr:${local.region}:${var.aws_account_id}:repository/practice-terraform-rails"
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "iam:GetRole",
+          "iam:GetRolePolicy",
+          "iam:ListAttachedRolePolicies",
+          "iam:ListRolePolicies",
+          "iam:ListRoleTags",
+        ]
+        Resource = "arn:aws:iam::${var.aws_account_id}:role/practice-terraform-rails-ec2"
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["iam:GetInstanceProfile", "iam:ListInstanceProfileTags"]
+        Resource = "arn:aws:iam::${var.aws_account_id}:instance-profile/practice-terraform-rails-ec2"
+      },
+      {
+        Effect   = "Allow"
+        Action   = "s3:ListBucket"
+        Resource = local.state_bucket_arn
+      },
+      {
+        Effect   = "Allow"
+        Action   = "s3:GetObject"
+        Resource = local.terraform_state_arns
+      },
+    ]
+  })
+}
+
+module "infrastructure_permissions" {
+  source = "../modules/infrastructure-permissions"
+
+  aws_account_id = var.aws_account_id
+}
+
+resource "aws_iam_role_policy" "terraform_apply" {
+  name   = "RailsXInfrastructure"
+  role   = aws_iam_role.github_terraform["apply"].name
+  policy = module.infrastructure_permissions.policy_json
+}
+
+resource "aws_iam_role_policy" "terraform_apply_state" {
+  name = "RailsXTerraformState"
+  role = aws_iam_role.github_terraform["apply"].name
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = "s3:ListBucket"
+        Resource = local.state_bucket_arn
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["s3:GetObject", "s3:PutObject"]
+        Resource = local.terraform_state_arns
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
+        Resource = [for arn in local.terraform_state_arns : "${arn}.tflock"]
+      },
+    ]
+  })
+}

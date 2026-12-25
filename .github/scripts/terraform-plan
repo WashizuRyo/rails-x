@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Plan the ECR and Rails infrastructure configurations and report the changes.
+# Usage: terraform-plan <directory for the plan files>
+set -euo pipefail
+
+plan_dir=$1
+report="$plan_dir/report.md"
+changed=false
+
+for config in ecr:terraform/bootstrap/ecr rails:terraform; do
+  name=${config%%:*}
+  directory=${config#*:}
+  plan="$plan_dir/$name.tfplan"
+
+  echo "::group::Plan $directory"
+  # The plan role cannot write the state lock. Apply takes the lock and rejects a stale plan.
+  status=0
+  terraform -chdir="$directory" plan -input=false -no-color -lock=false \
+    -detailed-exitcode -out="$plan" || status=$?
+  echo "::endgroup::"
+
+  case $status in
+    0)
+      rm -- "$plan"
+      printf '### `%s`\n\nNo changes.\n\n' "$directory" >> "$report"
+      continue
+      ;;
+    2) changed=true ;;
+    *) exit "$status" ;;
+  esac
+
+  printf '### `%s`\n\n' "$directory" >> "$report"
+
+  deletions=$(terraform -chdir="$directory" show -json "$plan" | jq -r '
+    .resource_changes[]?
+    | select(.change.actions | index("delete"))
+    | "- `\(.address)` (\(if (.change.actions | index("create")) then "replace" else "delete" end))"')
+  if [[ -n "$deletions" ]]; then
+    echo "::warning title=Terraform will delete or replace resources::Review $directory carefully before approving."
+    printf '> [!CAUTION]\n> This plan deletes or replaces resources.\n\n%s\n\n' "$deletions" >> "$report"
+  fi
+
+  terraform -chdir="$directory" show -no-color "$plan" > "$plan_dir/$name.txt"
+  {
+    printf '```text\n'
+    # A step summary is limited to 1 MiB in total.
+    head -c 400000 "$plan_dir/$name.txt"
+    printf '\n```\n\n'
+  } >> "$report"
+done
+
+# Mask the account ID here as well as in the log.
+sed "s/$TF_VAR_aws_account_id/***/g" "$report" >> "$GITHUB_STEP_SUMMARY"
+echo "changed=$changed" >> "$GITHUB_OUTPUT"

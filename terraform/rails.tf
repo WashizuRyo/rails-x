@@ -51,9 +51,14 @@ resource "aws_iam_role_policy_attachment" "rails_ssm" {
   policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
 }
 
+variable "ssh_public_key" {
+  type        = string
+  description = "SSH public key registered on the Rails EC2 instance for Kamal."
+}
+
 resource "aws_key_pair" "rails" {
   key_name   = "practice-terraform-rails"
-  public_key = trimspace(file(pathexpand("~/.ssh/id_ed25519.pub")))
+  public_key = trimspace(var.ssh_public_key)
 }
 
 resource "aws_instance" "rails" {

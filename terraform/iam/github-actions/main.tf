@@ -46,7 +46,7 @@ resource "aws_iam_role" "github_deploy" {
         # GitHub's immutable subject includes the repository owner and repository IDs.
         StringEquals = {
           "${local.github_oidc_host}:aud" = "sts.amazonaws.com"
-          "${local.github_oidc_host}:sub" = "repo:WashizuRyo@124658697/rails-x@1396953156:environment:production"
+          "${local.github_oidc_host}:sub" = "${local.github_subject}:environment:production"
         }
       }
     }]

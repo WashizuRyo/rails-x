@@ -20,11 +20,8 @@ provider "aws" {
 }
 
 locals {
-  region          = "ap-northeast-1"
-  ec2_role_arn    = "arn:aws:iam::${var.aws_account_id}:role/practice-terraform-rails-ec2"
-  ec2_profile_arn = "arn:aws:iam::${var.aws_account_id}:instance-profile/practice-terraform-rails-ec2"
-  ecr_repo_arn    = "arn:aws:ecr:${local.region}:${var.aws_account_id}:repository/practice-terraform-rails"
-  ssm_policy_arn  = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+  ecr_repo_arn   = "arn:aws:ecr:ap-northeast-1:${var.aws_account_id}:repository/practice-terraform-rails"
+  ssm_policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
 }
 
 data "aws_iam_policy" "ssm" {
@@ -82,135 +79,14 @@ resource "aws_iam_role" "terraform" {
   })
 }
 
-resource "aws_iam_role_policy" "infrastructure" {
-  name = "RailsXInfrastructure"
-  role = aws_iam_role.terraform.name
+module "infrastructure_permissions" {
+  source = "../../modules/infrastructure-permissions"
 
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [
-      {
-        Effect = "Allow"
-        Action = [
-          "ecr:CreateRepository",
-          "ecr:DeleteLifecyclePolicy",
-          "ecr:DeleteRepository",
-          "ecr:DescribeImages",
-          "ecr:DescribeRepositories",
-          "ecr:GetLifecyclePolicy",
-          "ecr:ListTagsForResource",
-          "ecr:PutImageTagMutability",
-          "ecr:PutLifecyclePolicy",
-          "ecr:TagResource",
-          "ecr:UntagResource",
-        ]
-        Resource = local.ecr_repo_arn
-      },
-      {
-        Effect = "Allow"
-        Action = [
-          "ec2:Describe*",
-          "ec2:GetSecurityGroupsForVpc",
-        ]
-        Resource  = "*"
-        Condition = { StringEquals = { "aws:RequestedRegion" = local.region } }
-      },
-      {
-        Effect = "Allow"
-        Action = [
-          "ec2:AssociateRouteTable",
-          "ec2:AssociateSubnetCidrBlock",
-          "ec2:AssociateVpcCidrBlock",
-          "ec2:AuthorizeSecurityGroupEgress",
-          "ec2:CreateEgressOnlyInternetGateway",
-          "ec2:CreateRoute",
-          "ec2:CreateRouteTable",
-          "ec2:CreateSecurityGroup",
-          "ec2:CreateSubnet",
-          "ec2:CreateTags",
-          "ec2:CreateVpc",
-          "ec2:DeleteEgressOnlyInternetGateway",
-          "ec2:DeleteKeyPair",
-          "ec2:DeleteRoute",
-          "ec2:DeleteRouteTable",
-          "ec2:DeleteSecurityGroup",
-          "ec2:DeleteSubnet",
-          "ec2:DeleteTags",
-          "ec2:DeleteVpc",
-          "ec2:DisassociateRouteTable",
-          "ec2:DisassociateSubnetCidrBlock",
-          "ec2:DisassociateVpcCidrBlock",
-          "ec2:ImportKeyPair",
-          "ec2:ModifyInstanceAttribute",
-          "ec2:ModifyInstanceMetadataOptions",
-          "ec2:ModifyInstanceCreditSpecification",
-          "ec2:ModifySecurityGroupRules",
-          "ec2:ModifySubnetAttribute",
-          "ec2:ModifyVolume",
-          "ec2:ModifyVpcAttribute",
-          "ec2:ReplaceRoute",
-          "ec2:ReplaceRouteTableAssociation",
-          "ec2:RevokeSecurityGroupEgress",
-          "ec2:RevokeSecurityGroupIngress",
-          "ec2:RunInstances",
-          "ec2:StartInstances",
-          "ec2:StopInstances",
-          "ec2:TerminateInstances",
-        ]
-        Resource  = "*"
-        Condition = { StringEquals = { "aws:RequestedRegion" = local.region } }
-      },
-      {
-        Effect = "Allow"
-        Action = [
-          "iam:DeleteRole",
-          "iam:DeleteRolePolicy",
-          "iam:GetRole",
-          "iam:GetRolePolicy",
-          "iam:ListAttachedRolePolicies",
-          "iam:ListInstanceProfilesForRole",
-          "iam:ListRolePolicies",
-          "iam:ListRoleTags",
-          "iam:PutRolePolicy",
-          "iam:TagRole",
-          "iam:UntagRole",
-          "iam:UpdateAssumeRolePolicy",
-          "iam:UpdateRole",
-        ]
-        Resource = local.ec2_role_arn
-      },
-      {
-        Effect    = "Allow"
-        Action    = ["iam:CreateRole", "iam:PutRolePermissionsBoundary"]
-        Resource  = local.ec2_role_arn
-        Condition = { ArnEquals = { "iam:PermissionsBoundary" = aws_iam_policy.ec2_boundary.arn } }
-      },
-      {
-        Effect    = "Allow"
-        Action    = ["iam:AttachRolePolicy", "iam:DetachRolePolicy"]
-        Resource  = local.ec2_role_arn
-        Condition = { ArnEquals = { "iam:PolicyARN" = local.ssm_policy_arn } }
-      },
-      {
-        Effect = "Allow"
-        Action = [
-          "iam:AddRoleToInstanceProfile",
-          "iam:CreateInstanceProfile",
-          "iam:DeleteInstanceProfile",
-          "iam:GetInstanceProfile",
-          "iam:ListInstanceProfileTags",
-          "iam:RemoveRoleFromInstanceProfile",
-          "iam:TagInstanceProfile",
-          "iam:UntagInstanceProfile",
-        ]
-        Resource = local.ec2_profile_arn
-      },
-      {
-        Effect    = "Allow"
-        Action    = "iam:PassRole"
-        Resource  = local.ec2_role_arn
-        Condition = { StringEquals = { "iam:PassedToService" = "ec2.amazonaws.com" } }
-      },
-    ]
-  })
+  aws_account_id = var.aws_account_id
+}
+
+resource "aws_iam_role_policy" "infrastructure" {
+  name   = "RailsXInfrastructure"
+  role   = aws_iam_role.terraform.name
+  policy = module.infrastructure_permissions.policy_json
 }
