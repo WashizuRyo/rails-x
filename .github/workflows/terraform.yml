@@ -31,7 +31,6 @@ env:
   TERRAFORM_VERSION: 1.17.3
   TF_IN_AUTOMATION: "true"
   TF_VAR_aws_account_id: ${{ secrets.AWS_ACCOUNT_ID }}
-  TF_VAR_ssh_public_key: ${{ secrets.TERRAFORM_SSH_PUBLIC_KEY }}
 
 jobs:
   plan:
@@ -64,7 +63,6 @@ jobs:
       - name: Validate Terraform configuration
         run: |
           : "${TF_VAR_aws_account_id:?Set the AWS_ACCOUNT_ID secret}"
-          : "${TF_VAR_ssh_public_key:?Set the TERRAFORM_SSH_PUBLIC_KEY secret}"
           : "${TERRAFORM_PLAN_PASSPHRASE:?Set the TERRAFORM_PLAN_PASSPHRASE secret}"
 
       - name: Authenticate to AWS with the read-only role
