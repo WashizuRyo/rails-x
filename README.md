@@ -53,6 +53,31 @@ Terraform で作った AWS 環境に、Kamal で Rails をデプロイします�
 | 接続 | 受信ルールなし。SSH も `/up` の確認も Session Manager 経由 |
 | Terraform の state | S3 の `rails-x-tfstate-<AWSアカウントID>` |
 
+### IAM
+
+手元で使う IAM は、AWS プロファイルで切り替えます。
+
+| AWS プロファイル | IAM | 用途 | できること |
+| --- | --- | --- | --- |
+| `rails-x-admin` | ユーザー `rails-x-admin` | IAM と state バケットの変更 | すべての操作。MFA が必須 |
+| `rails-x-terraform` | ロール `rails-x-terraform` | 手元からの Terraform の実行 | Rails 基盤と ECR の作成・変更・削除、その state の読み書き |
+| `rails-x-kamal` | ユーザー `Washizu` | 手元からのデプロイ | ECR へのイメージの公開と取得、`rails-x/production` シークレットの管理、Rails EC2 への接続 |
+
+ログインは `aws login --profile <プロファイル名>` で行います。`rails-x-terraform` はロールなので、
+`rails-x-terraform-login`（ユーザー `rails-x-terraform`）でログインします。
+
+GitHub Actions と EC2 は、次のロールを自動で使います。
+
+| ロール | 使う場所 | できること |
+| --- | --- | --- |
+| `rails-x-github-deploy` | **Deploy to production** | ECR へのイメージの公開と取得、`rails-x/production` シークレットの読み取り、Rails EC2 への接続 |
+| `rails-x-github-terraform-plan` | **Terraform** の `plan` | Rails 基盤と ECR、その state の読み取り |
+| `rails-x-github-terraform-apply` | **Terraform** の承認後の `apply` | `rails-x-terraform` ロールと同じ |
+| `practice-terraform-rails-ec2` | Rails EC2 | ECR からのイメージの取得、Session Manager への接続 |
+
+`practice-terraform-rails-ec2` は `terraform/rails.tf`、それ以外は `terraform/iam/` で管理します。
+Terraform 用のロールが変更できる IAM は、Rails EC2 用のロールとインスタンスプロファイルだけです。
+
 ### アプリのデプロイ
 
 `main` への push の CI が成功すると、**Deploy to production** がそのコミットのイメージを
@@ -62,8 +87,7 @@ ECR に公開し、EC2 にデプロイします。`main` が先へ進んでい�
 ### Terraform の変更
 
 Rails 基盤（`terraform/`）と ECR（`terraform/bootstrap/ecr/`）は、**Terraform** ワークフローで適用します。
-IAM と state バケットは、Actions が自分の権限を変更できないように手元から適用します。
-手元からの適用には、AWS プロファイル `rails-x-admin` を使います。
+IAM と state バケットは、Actions が自分の権限を変更できないように、手元から `rails-x-admin` で適用します。
 
 1. PR で `plan` が動くので、Summary で差分を確認します。
 2. `main` にマージすると再び `plan` が動き、差分があれば承認待ちになります。
