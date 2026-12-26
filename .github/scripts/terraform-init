@@ -2,10 +2,6 @@
 # Connect the ECR and Rails infrastructure configurations to the S3 backend.
 set -euo pipefail
 
-: "${TF_VAR_aws_account_id:?Set the AWS_ACCOUNT_ID secret}"
-: "${TF_VAR_ssh_public_key:?Set the TERRAFORM_SSH_PUBLIC_KEY secret}"
-: "${TERRAFORM_PLAN_PASSPHRASE:?Set the TERRAFORM_PLAN_PASSPHRASE secret}"
-
 for directory in terraform/bootstrap/ecr terraform; do
   terraform -chdir="$directory" init -input=false -no-color -lockfile=readonly \
     -backend-config="bucket=rails-x-tfstate-$TF_VAR_aws_account_id" \

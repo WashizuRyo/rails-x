@@ -31,7 +31,7 @@ jobs:
       DEPLOY_SHA: ${{ github.event.workflow_run.head_sha }}
       KAMAL_SECRETS_PATH: .kamal/secrets.github-actions
       KAMAL_EC2_INSTANCE_ID: ${{ vars.KAMAL_EC2_INSTANCE_ID }}
-      KAMAL_ECR_REGISTRY: ${{ vars.KAMAL_ECR_REGISTRY }}
+      KAMAL_ECR_REGISTRY: ${{ secrets.AWS_ACCOUNT_ID }}.dkr-ecr.ap-northeast-1.on.aws
       KAMAL_ECR_REPOSITORY: ${{ vars.KAMAL_ECR_REPOSITORY }}
       KAMAL_SSH_HOST_KEY: ${{ vars.KAMAL_SSH_HOST_KEY }}
     steps:
@@ -60,21 +60,23 @@ jobs:
         with:
           bundler-cache: true
 
+      - name: Validate production configuration
+        if: steps.main.outputs.current == 'true'
+        env:
+          AWS_ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}
+        run: |
+          : "${AWS_ACCOUNT_ID:?Set the AWS_ACCOUNT_ID secret}"
+          : "${KAMAL_EC2_INSTANCE_ID:?Set the production EC2 instance ID}"
+          : "${KAMAL_ECR_REPOSITORY:?Set the production ECR repository name}"
+          : "${KAMAL_SSH_HOST_KEY:?Set the trusted EC2 SSH host public key}"
+
       - name: Authenticate to AWS via OIDC
         if: steps.main.outputs.current == 'true'
         uses: aws-actions/configure-aws-credentials@v6.3.3
         with:
           aws-region: ap-northeast-1
-          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/rails-x-github-deploy
           role-session-name: rails-x-${{ github.run_id }}-${{ github.run_attempt }}
-
-      - name: Validate production configuration
-        if: steps.main.outputs.current == 'true'
-        run: |
-          : "${KAMAL_EC2_INSTANCE_ID:?Set the production EC2 instance ID}"
-          : "${KAMAL_ECR_REGISTRY:?Set the production ECR registry}"
-          : "${KAMAL_ECR_REPOSITORY:?Set the production ECR repository name}"
-          : "${KAMAL_SSH_HOST_KEY:?Set the trusted EC2 SSH host public key}"
 
       - name: Build and push the tested image if missing
         if: steps.main.outputs.current == 'true'
