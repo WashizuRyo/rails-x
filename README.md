@@ -358,9 +358,10 @@ SHA の Arm64 イメージを Kamal で ECR に公開し、その SHA を指定�
 そのイメージを再利用します。
 
 GitHub の `production` 環境は `main` のみに制限します。環境の変数には
-`AWS_DEPLOY_ROLE_ARN`、`KAMAL_EC2_INSTANCE_ID`、`KAMAL_ECR_REGISTRY`、`KAMAL_ECR_REPOSITORY`、
+`KAMAL_EC2_INSTANCE_ID`、`KAMAL_ECR_REPOSITORY`、
 `KAMAL_SSH_HOST_KEY`（信頼できる経路で取得した EC2 の SSH ホスト公開鍵）を
-設定します。Actions は OIDC で IAM ロールを引き受け、EC2 Instance Connect
+設定します。AWS アカウント ID はログで伏せるため、リポジトリの Actions secrets に
+`AWS_ACCOUNT_ID` として登録します。Actions は OIDC で IAM ロールを引き受け、EC2 Instance Connect
 の一時鍵を使って Session Manager 経由で SSH 接続します。
 `KAMAL_ECR_REPOSITORY` には Terraform が作成した ECR リポジトリの名前
 （現在は `practice-terraform-rails`）を指定します。
