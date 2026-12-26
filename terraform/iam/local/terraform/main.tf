@@ -79,8 +79,8 @@ resource "aws_iam_role" "terraform" {
   })
 }
 
-module "infrastructure_permissions" {
-  source = "../../modules/infrastructure-permissions"
+module "terraform_apply_policy" {
+  source = "../../modules/terraform-apply-policy"
 
   aws_account_id = var.aws_account_id
 }
@@ -88,5 +88,5 @@ module "infrastructure_permissions" {
 resource "aws_iam_role_policy" "infrastructure" {
   name   = "RailsXInfrastructure"
   role   = aws_iam_role.terraform.name
-  policy = module.infrastructure_permissions.policy_json
+  policy = module.terraform_apply_policy.json
 }

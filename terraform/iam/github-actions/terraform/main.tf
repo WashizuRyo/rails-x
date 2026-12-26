@@ -1,4 +1,28 @@
+terraform {
+  required_version = ">= 1.11"
+
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 6.0"
+    }
+  }
+}
+
+variable "aws_account_id" {
+  type        = string
+  description = "AWS account that hosts Rails X."
+}
+
+provider "aws" {
+  region              = local.region
+  allowed_account_ids = [var.aws_account_id]
+}
+
 locals {
+  region           = "ap-northeast-1"
+  github_oidc_host = "token.actions.githubusercontent.com"
+  # GitHub's immutable subject includes the repository owner and repository IDs.
   github_subject   = "repo:WashizuRyo@124658697/rails-x@1396953156"
   state_bucket_arn = "arn:aws:s3:::rails-x-tfstate-${var.aws_account_id}"
 
@@ -95,8 +119,8 @@ resource "aws_iam_role_policy" "terraform_plan" {
   })
 }
 
-module "infrastructure_permissions" {
-  source = "../modules/infrastructure-permissions"
+module "terraform_apply_policy" {
+  source = "../../modules/terraform-apply-policy"
 
   aws_account_id = var.aws_account_id
 }
@@ -104,7 +128,7 @@ module "infrastructure_permissions" {
 resource "aws_iam_role_policy" "terraform_apply" {
   name   = "RailsXInfrastructure"
   role   = aws_iam_role.github_terraform["apply"].name
-  policy = module.infrastructure_permissions.policy_json
+  policy = module.terraform_apply_policy.json
 }
 
 resource "aws_iam_role_policy" "terraform_apply_state" {

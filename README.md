@@ -85,17 +85,18 @@ S3 のバージョニングで過去の state を保持し、Terraform は `.tfl
 | `terraform/bootstrap/ecr/` | `rails-x/bootstrap/terraform.tfstate` |
 | `terraform/iam/local/terraform/` | `rails-x/iam/local/terraform/terraform.tfstate` |
 | `terraform/iam/local/kamal/` | `rails-x/iam/local/kamal/terraform.tfstate` |
-| `terraform/iam/github-actions/` | `rails-x/iam/github-actions/terraform.tfstate` |
+| `terraform/iam/github-actions/deploy/` | `rails-x/iam/github-actions/terraform.tfstate` |
+| `terraform/iam/github-actions/terraform/` | `rails-x/iam/github-actions/terraform/terraform.tfstate` |
 | `terraform/bootstrap/state-backend/` | `rails-x/state-backend/terraform.tfstate` |
 
 各構成の `local.auto.tfvars` に同じ `aws_account_id` を指定します。Kamal 用 IAM と
-GitHub Actions 用 IAM には Rails EC2 の `ec2_instance_id` を、Rails 基盤の `terraform/` には
+GitHub Actions デプロイ用 IAM には Rails EC2 の `ec2_instance_id` を、Rails 基盤の `terraform/` には
 EC2 に登録する SSH 公開鍵の `ssh_public_key` も指定します。
 state と変数ファイルは Git の管理対象外です。
 
 ```hcl
 aws_account_id  = "123456789012"
-ec2_instance_id = "i-0123456789abcdef0" # Kamal 用 IAM と GitHub Actions 用 IAM
+ec2_instance_id = "i-0123456789abcdef0" # Kamal 用 IAM と GitHub Actions デプロイ用 IAM
 ssh_public_key  = "ssh-ed25519 AAAA..." # Rails 基盤
 ```
 
@@ -364,18 +365,18 @@ GitHub の `production` 環境は `main` のみに制限します。環境の変
 `KAMAL_ECR_REPOSITORY` には Terraform が作成した ECR リポジトリの名前
 （現在は `practice-terraform-rails`）を指定します。
 
-デプロイ用と Terraform 用のロールと権限は `terraform/iam/github-actions/` で管理します。
+デプロイ用ロールと権限は `terraform/iam/github-actions/deploy/` で管理します。
 この構成では、アカウントに登録済みの GitHub OIDC プロバイダーを参照します。
 `ec2_instance_id` には GitHub の `KAMAL_EC2_INSTANCE_ID` と同じ値を指定します。
 上記の S3 初期化と同じシェルで、管理用の AWS プロファイルから実行します。
 
 ```sh
-AWS_PROFILE=default tf_init terraform/iam/github-actions
-AWS_PROFILE=default terraform -chdir=terraform/iam/github-actions plan
-AWS_PROFILE=default terraform -chdir=terraform/iam/github-actions apply
+AWS_PROFILE=default tf_init terraform/iam/github-actions/deploy
+AWS_PROFILE=default terraform -chdir=terraform/iam/github-actions/deploy plan
+AWS_PROFILE=default terraform -chdir=terraform/iam/github-actions/deploy apply
 ```
 
-既存のデプロイ用ロールとポリシーは、この構成の S3 state に取り込み済みです。
+既存のロールとポリシーは、この構成の S3 state に取り込み済みです。
 
 手元から再デプロイする場合は、ECR に公開済みのコミット SHA を指定します。
 対象の SHA が未公開なら、初回デプロイと同じ手順で SHA タグのイメージを公開します。
@@ -414,10 +415,17 @@ Terraform の PR を適用してから別の PR でマージします。
 先に GitHub に `terraform` 環境を作り、**Required reviewers** に承認者を追加して、デプロイできるブランチを `main` のみに制限します。
 **Prevent self-review** は、1 人で運用する場合は無効にします。
 
-前節の手順で `terraform/iam/github-actions/` を適用し、`rails-x-github-terraform-plan` と
-`rails-x-github-terraform-apply` のロールを作ります。`plan` 用は読み取り専用で、`apply` 用は
+次に、Terraform 用のロールと権限を管理する `terraform/iam/github-actions/terraform/` を適用し、
+`rails-x-github-terraform-plan` と `rails-x-github-terraform-apply` のロールを作ります。`plan` 用は読み取り専用で、`apply` 用は
 GitHub の `terraform` 環境のジョブだけが引き受けられます。
 承認と `main` への限定は環境の設定だけで効くため、環境を保護する前にロールを作らないでください。
+S3 初期化と同じシェルで、管理用の AWS プロファイルから実行します。
+
+```sh
+AWS_PROFILE=default tf_init terraform/iam/github-actions/terraform
+AWS_PROFILE=default terraform -chdir=terraform/iam/github-actions/terraform plan
+AWS_PROFILE=default terraform -chdir=terraform/iam/github-actions/terraform apply
+```
 
 リポジトリの Actions secrets に次の値を登録します。ログで伏せるため、変数ではなく secrets を使います。
 
@@ -431,7 +439,7 @@ GitHub の `terraform` 環境のジョブだけが引き受けられます。
 
 インスタンス ID と SSH ホスト鍵が変わるため、`apply` の後に次の作業が必要です。
 
-1. Kamal 用 IAM と GitHub Actions 用 IAM の `ec2_instance_id` を更新し、手元から適用する。
+1. Kamal 用 IAM と GitHub Actions デプロイ用 IAM の `ec2_instance_id` を更新し、手元から適用する。
 2. GitHub の `production` 環境の `KAMAL_EC2_INSTANCE_ID` と `KAMAL_SSH_HOST_KEY` を更新する。
 3. [初回デプロイと起動確認](#3-初回デプロイと起動確認)の手順で Kamal をセットアップする。
 

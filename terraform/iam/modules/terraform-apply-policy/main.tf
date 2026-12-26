@@ -13,7 +13,7 @@ locals {
 }
 
 # Shared by the local and GitHub Actions roles that apply the Rails infrastructure and ECR configurations.
-output "policy_json" {
+output "json" {
   value = jsonencode({
     Version = "2012-10-17"
     Statement = [
