@@ -20,7 +20,7 @@ provider "aws" {
 }
 
 resource "aws_iam_user" "deployer" {
-  name = "Washizu"
+  name = "rails-x-kamal"
   path = "/"
 
   lifecycle {
@@ -114,7 +114,7 @@ resource "aws_iam_user_policy" "secrets_manager" {
 
 variable "ec2_instance_id" {
   type        = string
-  description = "Rails EC2 instance that Washizu can connect to through Session Manager."
+  description = "Rails EC2 instance that rails-x-kamal can connect to through Session Manager."
 }
 
 resource "aws_iam_user_policy" "session_manager" {
