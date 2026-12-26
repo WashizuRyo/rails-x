@@ -51,16 +51,6 @@ resource "aws_iam_role_policy_attachment" "rails_ssm" {
   policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
 }
 
-variable "ssh_public_key" {
-  type        = string
-  description = "SSH public key registered on the Rails EC2 instance for Kamal."
-}
-
-resource "aws_key_pair" "rails" {
-  key_name   = "practice-terraform-rails"
-  public_key = trimspace(var.ssh_public_key)
-}
-
 resource "aws_instance" "rails" {
   # Ubuntu Server 24.04 LTS (Noble), Arm64, with SSM Agent preinstalled.
   ami                         = "ami-05d02eb818f393198"
@@ -69,7 +59,6 @@ resource "aws_instance" "rails" {
   associate_public_ip_address = false
   ipv6_address_count          = 1
   vpc_security_group_ids      = [aws_security_group.rails.id]
-  key_name                    = aws_key_pair.rails.key_name
   iam_instance_profile        = aws_iam_instance_profile.rails.name
   user_data                   = file("${path.module}/cloud-init.yaml")
 

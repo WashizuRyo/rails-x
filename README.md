@@ -90,14 +90,12 @@ S3 のバージョニングで過去の state を保持し、Terraform は `.tfl
 | `terraform/bootstrap/state-backend/` | `rails-x/state-backend/terraform.tfstate` |
 
 各構成の `local.auto.tfvars` に同じ `aws_account_id` を指定します。Kamal 用 IAM と
-GitHub Actions デプロイ用 IAM には Rails EC2 の `ec2_instance_id` を、Rails 基盤の `terraform/` には
-EC2 に登録する SSH 公開鍵の `ssh_public_key` も指定します。
+GitHub Actions デプロイ用 IAM には Rails EC2 の `ec2_instance_id` も指定します。
 state と変数ファイルは Git の管理対象外です。
 
 ```hcl
 aws_account_id  = "123456789012"
 ec2_instance_id = "i-0123456789abcdef0" # Kamal 用 IAM と GitHub Actions デプロイ用 IAM
-ssh_public_key  = "ssh-ed25519 AAAA..." # Rails 基盤
 ```
 
 AWS アカウントを確認し、以下のコマンドを同じシェルで実行します。`tf_init` は S3 バックエンドの
@@ -228,8 +226,8 @@ AWS_PROFILE=default tf_init terraform/iam/local/kamal
 AWS_PROFILE=default tf_init terraform/bootstrap/state-backend
 ```
 
-`ssh_public_key` には、Kamal が使う `~/.ssh/id_ed25519.pub` の内容を指定します。
-パスフレーズ付きの鍵は、先に `ssh-add ~/.ssh/id_ed25519` で登録します。
+EC2 には固定の SSH 鍵を登録しません。`bin/kamal` は実行のたびに一時的な SSH 鍵を作り、EC2 Instance Connect で
+EC2 に登録してから接続します。この処理は `script/with-ssh-key` にあり、GitHub Actions のデプロイでも使います。
 
 Kamal は Mac の `rails-x-kamal` プロファイルを使い、AWS Secrets Manager の
 `rails-x/production` の JSON から `SECRET_KEY_BASE` を取得します。
@@ -294,6 +292,15 @@ KAMAL_EC2_INSTANCE_ID=$(AWS_PROFILE=rails-x-terraform terraform -chdir=terraform
   export KAMAL_EC2_INSTANCE_ID KAMAL_ECR_REGISTRY="${repository_url%%/*}" \
     KAMAL_ECR_REPOSITORY="${repository_url#*/}" AWS_PROFILE=rails-x-kamal
 ```
+
+接続先が正しい EC2 であることを確認するため、SSH ホスト公開鍵も設定します。
+
+```sh
+KAMAL_SSH_HOST_KEY=$(gh variable get KAMAL_SSH_HOST_KEY --env production) && export KAMAL_SSH_HOST_KEY
+```
+
+新しい EC2 では、次の Session Manager のシェルで `cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub` を実行し、
+表示された値を `KAMAL_SSH_HOST_KEY` に設定します。GitHub の変数も同じ値に更新します。
 
 EC2 の手動管理は Session Manager のシェルを使います。初回起動直後に `TargetNotConnected` が出た場合は、
 Ubuntu に同梱されている SSM Agent の登録を待ってから再実行します。
@@ -433,7 +440,7 @@ AWS_PROFILE=default terraform -chdir=terraform/iam/github-actions/terraform appl
 | secret | 値 |
 | --- | --- |
 | `AWS_ACCOUNT_ID` | AWS アカウント ID |
-| `TERRAFORM_SSH_PUBLIC_KEY` | `terraform/local.auto.tfvars` の `ssh_public_key` と同じ値 |
+| `TERRAFORM_SSH_PUBLIC_KEY` | 以前 EC2 に登録していた SSH 公開鍵。キーペアの削除を適用するまで、ログと Summary で伏せるために残す |
 | `TERRAFORM_PLAN_PASSPHRASE` | `plan` ファイルの暗号化に使うランダムな文字列（`openssl rand -hex 32` などで生成） |
 
 #### EC2 を作り直した場合
