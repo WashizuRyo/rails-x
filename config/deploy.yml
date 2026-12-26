@@ -12,8 +12,11 @@ servers:
 ssh:
   user: ubuntu
   port: 22
-  # Set by script/with-ssh-key.
+<% if ENV["KAMAL_SSH_CONFIG"] %>
   config: <%= ENV.fetch("KAMAL_SSH_CONFIG").inspect %>
+<% else %>
+  proxy_command: bash .github/scripts/ssm-ssh-proxy %h %p ~/.ssh/id_ed25519.pub
+<% end %>
 
 registry:
   server: <%= ENV.fetch("KAMAL_ECR_REGISTRY").inspect %>

@@ -226,8 +226,9 @@ AWS_PROFILE=default tf_init terraform/iam/local/kamal
 AWS_PROFILE=default tf_init terraform/bootstrap/state-backend
 ```
 
-EC2 には固定の SSH 鍵を登録しません。`bin/kamal` は実行のたびに一時的な SSH 鍵を作り、EC2 Instance Connect で
-EC2 に登録してから接続します。この処理は `script/with-ssh-key` にあり、GitHub Actions のデプロイでも使います。
+EC2 には SSH 公開鍵を登録したままにしません。Kamal は接続のたびに `~/.ssh/id_ed25519.pub` を
+EC2 Instance Connect で 60 秒間だけ登録し、Session Manager 経由で SSH 接続します。
+パスフレーズ付きの鍵は、先に `ssh-add ~/.ssh/id_ed25519` で登録します。
 
 Kamal は Mac の `rails-x-kamal` プロファイルを使い、AWS Secrets Manager の
 `rails-x/production` の JSON から `SECRET_KEY_BASE` を取得します。
@@ -292,15 +293,6 @@ KAMAL_EC2_INSTANCE_ID=$(AWS_PROFILE=rails-x-terraform terraform -chdir=terraform
   export KAMAL_EC2_INSTANCE_ID KAMAL_ECR_REGISTRY="${repository_url%%/*}" \
     KAMAL_ECR_REPOSITORY="${repository_url#*/}" AWS_PROFILE=rails-x-kamal
 ```
-
-接続先が正しい EC2 であることを確認するため、SSH ホスト公開鍵も設定します。
-
-```sh
-KAMAL_SSH_HOST_KEY=$(gh variable get KAMAL_SSH_HOST_KEY --env production) && export KAMAL_SSH_HOST_KEY
-```
-
-新しい EC2 では、次の Session Manager のシェルで `cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub` を実行し、
-表示された値を `KAMAL_SSH_HOST_KEY` に設定します。GitHub の変数も同じ値に更新します。
 
 EC2 の手動管理は Session Manager のシェルを使います。初回起動直後に `TargetNotConnected` が出た場合は、
 Ubuntu に同梱されている SSM Agent の登録を待ってから再実行します。
