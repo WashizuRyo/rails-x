@@ -43,6 +43,10 @@ resource "aws_iam_user_policy" "require_mfa" {
       Condition = { BoolIfExists = { "aws:MultiFactorAuthPresent" = "false" } }
     }]
   })
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "aws_iam_user_policy_attachment" "administrator" {

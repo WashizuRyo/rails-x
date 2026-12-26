@@ -75,6 +75,7 @@ resource "aws_iam_role" "terraform" {
       Effect    = "Allow"
       Action    = "sts:AssumeRole"
       Principal = { AWS = aws_iam_user.terraform.arn }
+      Condition = { Bool = { "aws:MultiFactorAuthPresent" = "true" } }
     }]
   })
 }
