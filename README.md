@@ -74,6 +74,12 @@ IAM と state バケットは、Actions が自分の権限を変更できない�
 - `plan` の結果は誰でも閲覧できます。秘密情報を扱う変数や出力には `sensitive = true` を指定します。
 - アプリのデプロイは Terraform の承認を待ちません。新しいインフラが必要なアプリの変更は、Terraform の適用後に別の PR でマージします。
 
+EC2 を作り直したときは ID と SSH ホスト鍵が変わるため、次の更新が必要です。
+
+1. `terraform/iam/local/kamal/` と `terraform/iam/github-actions/deploy/` の `ec2_instance_id` を更新し、手元から適用します。
+2. Session Manager で EC2 に接続し、`cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub` でホスト公開鍵を取得します。GitHub の `production` 環境の `KAMAL_EC2_INSTANCE_ID` と `KAMAL_SSH_HOST_KEY` を更新します。
+3. 下記の接続先を設定し、`bin/kamal setup --skip-push --version <公開済みのコミットSHA>` を実行します。
+
 ### 手元からの操作
 
 AWS CLI、Session Manager plugin、Terraform と、AWS プロファイル `rails-x-terraform`、
