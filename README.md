@@ -432,7 +432,7 @@ AWS_PROFILE=default terraform -chdir=terraform/iam/github-actions/terraform appl
 | secret | 値 |
 | --- | --- |
 | `AWS_ACCOUNT_ID` | AWS アカウント ID |
-| `RAILS_SSH_PUBLIC_KEY` | `terraform/local.auto.tfvars` の `ssh_public_key` と同じ値 |
+| `TERRAFORM_SSH_PUBLIC_KEY` | `terraform/local.auto.tfvars` の `ssh_public_key` と同じ値 |
 | `TERRAFORM_PLAN_PASSPHRASE` | `plan` ファイルの暗号化に使うランダムな文字列（`openssl rand -hex 32` などで生成） |
 
 #### EC2 を作り直した場合

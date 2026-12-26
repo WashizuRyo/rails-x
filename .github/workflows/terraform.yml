@@ -27,11 +27,11 @@ defaults:
 
 env:
   AWS_REGION: ap-northeast-1
-  PLAN_PASSPHRASE: ${{ secrets.TERRAFORM_PLAN_PASSPHRASE }}
+  TERRAFORM_PLAN_PASSPHRASE: ${{ secrets.TERRAFORM_PLAN_PASSPHRASE }}
   TERRAFORM_VERSION: 1.17.3
   TF_IN_AUTOMATION: "true"
   TF_VAR_aws_account_id: ${{ secrets.AWS_ACCOUNT_ID }}
-  TF_VAR_ssh_public_key: ${{ secrets.RAILS_SSH_PUBLIC_KEY }}
+  TF_VAR_ssh_public_key: ${{ secrets.TERRAFORM_SSH_PUBLIC_KEY }}
 
 jobs:
   plan:
@@ -84,14 +84,16 @@ jobs:
         run: |
           cd "$RUNNER_TEMP/plans"
           tar -c -- *.tfplan |
-            openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:PLAN_PASSPHRASE -out "$RUNNER_TEMP/plans.tar.enc"
+            gpg --batch --pinentry-mode loopback --passphrase-fd 3 \
+              --symmetric --cipher-algo AES256 \
+              --output "$RUNNER_TEMP/plans.tar.gpg" 3<<<"$TERRAFORM_PLAN_PASSPHRASE"
 
       - name: Upload the encrypted plan files
         if: github.event_name != 'pull_request' && steps.plan.outputs.changed == 'true'
         uses: actions/upload-artifact@v7.0.2
         with:
           name: terraform-plans
-          path: ${{ runner.temp }}/plans.tar.enc
+          path: ${{ runner.temp }}/plans.tar.gpg
           if-no-files-found: error
           overwrite: true
           retention-days: 7
@@ -147,8 +149,11 @@ jobs:
       - name: Apply the approved plans
         run: |
           mkdir "$RUNNER_TEMP/plans"
-          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PLAN_PASSPHRASE -in "$RUNNER_TEMP/plans.tar.enc" |
-            tar -x -C "$RUNNER_TEMP/plans"
+          # Decrypt to a file first so that a corrupted or modified archive is never extracted.
+          gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 3 \
+            --output "$RUNNER_TEMP/plans.tar" \
+            --decrypt "$RUNNER_TEMP/plans.tar.gpg" 3<<<"$TERRAFORM_PLAN_PASSPHRASE"
+          tar -x -f "$RUNNER_TEMP/plans.tar" -C "$RUNNER_TEMP/plans"
 
           for config in ecr:terraform/bootstrap/ecr rails:terraform; do
             plan="$RUNNER_TEMP/plans/${config%%:*}.tfplan"
