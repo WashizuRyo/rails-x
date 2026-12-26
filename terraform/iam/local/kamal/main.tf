@@ -28,6 +28,36 @@ resource "aws_iam_user" "deployer" {
   }
 }
 
+# A managed policy, because the inline policies nearly fill the 2,048-character limit per user.
+resource "aws_iam_policy" "require_mfa" {
+  name        = "rails-x-kamal-require-mfa"
+  description = "Denies everything except sign-in to rails-x-kamal without MFA."
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      # BoolIfExists also denies long-term access keys, whose requests omit the MFA key.
+      Effect    = "Deny"
+      NotAction = "signin:*"
+      Resource  = "*"
+      Condition = { BoolIfExists = { "aws:MultiFactorAuthPresent" = "false" } }
+    }]
+  })
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "aws_iam_user_policy_attachment" "require_mfa" {
+  user       = aws_iam_user.deployer.name
+  policy_arn = aws_iam_policy.require_mfa.arn
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
 resource "aws_iam_user_policy" "ecr" {
   name = "RailsXEcrPushPull"
   user = aws_iam_user.deployer.name

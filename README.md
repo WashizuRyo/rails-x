@@ -60,8 +60,8 @@ Terraform で作った AWS 環境に、Kamal で Rails をデプロイします�
 | AWS プロファイル | IAM | 用途 | できること |
 | --- | --- | --- | --- |
 | `rails-x-admin` | ユーザー `rails-x-admin` | IAM と state バケットの変更 | すべての操作。MFA が必須 |
-| `rails-x-terraform` | ロール `rails-x-terraform` | 手元からの Terraform の実行 | Rails 基盤と ECR の作成・変更・削除、その state の読み書き |
-| `rails-x-kamal` | ユーザー `rails-x-kamal` | 手元からのデプロイ | ECR へのイメージの公開と取得、`rails-x/production` シークレットの管理、Rails EC2 への接続 |
+| `rails-x-terraform` | ロール `rails-x-terraform` | 手元からの Terraform の実行 | Rails 基盤と ECR の作成・変更・削除、その state の読み書き。MFA が必須 |
+| `rails-x-kamal` | ユーザー `rails-x-kamal` | 手元からのデプロイ | ECR へのイメージの公開と取得、`rails-x/production` シークレットの管理、Rails EC2 への接続。MFA が必須 |
 
 ログインは `aws login --profile <プロファイル名>` で行います。`rails-x-terraform` はロールなので、
 `rails-x-terraform-login`（ユーザー `rails-x-terraform`）でログインします。
