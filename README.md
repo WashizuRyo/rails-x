@@ -63,6 +63,7 @@ ECR に公開し、EC2 にデプロイします。`main` が先へ進んでい�
 
 Rails 基盤（`terraform/`）と ECR（`terraform/bootstrap/ecr/`）は、**Terraform** ワークフローで適用します。
 IAM と state バケットは、Actions が自分の権限を変更できないように手元から適用します。
+手元からの適用には、AWS プロファイル `rails-x-admin` を使います。
 
 1. PR で `plan` が動くので、Summary で差分を確認します。
 2. `main` にマージすると再び `plan` が動き、差分があれば承認待ちになります。
