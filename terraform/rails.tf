@@ -3,7 +3,7 @@ data "aws_ecr_repository" "rails" {
 }
 
 resource "aws_iam_role" "rails" {
-  name                 = "practice-terraform-rails-ec2"
+  name                 = "rails-x-ec2"
   permissions_boundary = "arn:aws:iam::${var.aws_account_id}:policy/rails-x-ec2-boundary"
 
   assume_role_policy = jsonencode({
@@ -14,6 +14,11 @@ resource "aws_iam_role" "rails" {
       Principal = { Service = "ec2.amazonaws.com" }
     }]
   })
+
+  # Keep the old one until the instance has switched to its replacement.
+  lifecycle {
+    create_before_destroy = true
+  }
 }
 
 resource "aws_iam_role_policy" "rails_ecr_pull" {
@@ -42,8 +47,13 @@ resource "aws_iam_role_policy" "rails_ecr_pull" {
 }
 
 resource "aws_iam_instance_profile" "rails" {
-  name = "practice-terraform-rails-ec2"
+  name = "rails-x-ec2"
   role = aws_iam_role.rails.name
+
+  # Keep the old one until the instance has switched to its replacement.
+  lifecycle {
+    create_before_destroy = true
+  }
 }
 
 resource "aws_iam_role_policy_attachment" "rails_ssm" {

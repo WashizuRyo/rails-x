@@ -5,8 +5,8 @@ variable "aws_account_id" {
 
 locals {
   region           = "ap-northeast-1"
-  ec2_role_arn     = "arn:aws:iam::${var.aws_account_id}:role/practice-terraform-rails-ec2"
-  ec2_profile_arn  = "arn:aws:iam::${var.aws_account_id}:instance-profile/practice-terraform-rails-ec2"
+  ec2_role_arn     = "arn:aws:iam::${var.aws_account_id}:role/rails-x-ec2"
+  ec2_profile_arn  = "arn:aws:iam::${var.aws_account_id}:instance-profile/rails-x-ec2"
   ecr_repo_arn     = "arn:aws:ecr:${local.region}:${var.aws_account_id}:repository/practice-terraform-rails"
   ssm_policy_arn   = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
   ec2_boundary_arn = "arn:aws:iam::${var.aws_account_id}:policy/rails-x-ec2-boundary"

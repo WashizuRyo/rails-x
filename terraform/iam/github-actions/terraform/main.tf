@@ -98,12 +98,12 @@ resource "aws_iam_role_policy" "terraform_plan" {
           "iam:ListRolePolicies",
           "iam:ListRoleTags",
         ]
-        Resource = "arn:aws:iam::${var.aws_account_id}:role/practice-terraform-rails-ec2"
+        Resource = "arn:aws:iam::${var.aws_account_id}:role/rails-x-ec2"
       },
       {
         Effect   = "Allow"
         Action   = ["iam:GetInstanceProfile", "iam:ListInstanceProfileTags"]
-        Resource = "arn:aws:iam::${var.aws_account_id}:instance-profile/practice-terraform-rails-ec2"
+        Resource = "arn:aws:iam::${var.aws_account_id}:instance-profile/rails-x-ec2"
       },
       {
         Effect   = "Allow"
