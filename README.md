@@ -90,14 +90,12 @@ S3 のバージョニングで過去の state を保持し、Terraform は `.tfl
 | `terraform/bootstrap/state-backend/` | `rails-x/state-backend/terraform.tfstate` |
 
 各構成の `local.auto.tfvars` に同じ `aws_account_id` を指定します。Kamal 用 IAM と
-GitHub Actions デプロイ用 IAM には Rails EC2 の `ec2_instance_id` を、Rails 基盤の `terraform/` には
-EC2 に登録する SSH 公開鍵の `ssh_public_key` も指定します。
+GitHub Actions デプロイ用 IAM には Rails EC2 の `ec2_instance_id` も指定します。
 state と変数ファイルは Git の管理対象外です。
 
 ```hcl
 aws_account_id  = "123456789012"
 ec2_instance_id = "i-0123456789abcdef0" # Kamal 用 IAM と GitHub Actions デプロイ用 IAM
-ssh_public_key  = "ssh-ed25519 AAAA..." # Rails 基盤
 ```
 
 AWS アカウントを確認し、以下のコマンドを同じシェルで実行します。`tf_init` は S3 バックエンドの
@@ -228,7 +226,8 @@ AWS_PROFILE=default tf_init terraform/iam/local/kamal
 AWS_PROFILE=default tf_init terraform/bootstrap/state-backend
 ```
 
-`ssh_public_key` には、Kamal が使う `~/.ssh/id_ed25519.pub` の内容を指定します。
+EC2 には SSH 公開鍵を登録したままにしません。Kamal は接続のたびに `~/.ssh/id_ed25519.pub` を
+EC2 Instance Connect で 60 秒間だけ登録し、Session Manager 経由で SSH 接続します。
 パスフレーズ付きの鍵は、先に `ssh-add ~/.ssh/id_ed25519` で登録します。
 
 Kamal は Mac の `rails-x-kamal` プロファイルを使い、AWS Secrets Manager の
@@ -433,7 +432,7 @@ AWS_PROFILE=default terraform -chdir=terraform/iam/github-actions/terraform appl
 | secret | 値 |
 | --- | --- |
 | `AWS_ACCOUNT_ID` | AWS アカウント ID |
-| `TERRAFORM_SSH_PUBLIC_KEY` | `terraform/local.auto.tfvars` の `ssh_public_key` と同じ値 |
+| `TERRAFORM_SSH_PUBLIC_KEY` | 以前 EC2 に登録していた SSH 公開鍵。キーペアの削除を適用するまで、ログと Summary で伏せるために残す |
 | `TERRAFORM_PLAN_PASSPHRASE` | `plan` ファイルの暗号化に使うランダムな文字列（`openssl rand -hex 32` などで生成） |
 
 #### EC2 を作り直した場合

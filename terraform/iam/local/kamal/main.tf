@@ -135,6 +135,12 @@ resource "aws_iam_user_policy" "session_manager" {
         ]
       },
       {
+        Effect    = "Allow"
+        Action    = "ec2-instance-connect:SendSSHPublicKey"
+        Resource  = "arn:aws:ec2:ap-northeast-1:${var.aws_account_id}:instance/${var.ec2_instance_id}"
+        Condition = { StringEquals = { "ec2:osuser" = "ubuntu" } }
+      },
+      {
         Effect   = "Allow"
         Action   = "ssm:TerminateSession"
         Resource = "arn:aws:ssm:ap-northeast-1:${var.aws_account_id}:session/$${aws:username}-*"
