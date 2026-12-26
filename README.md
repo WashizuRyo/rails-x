@@ -69,9 +69,9 @@ bin/kamal version
 
 | AWS プロファイル | 用途 |
 | --- | --- |
-| `rails-x-terraform` | Rails 基盤と ECR の Terraform、およびその state の操作 |
+| `rails-x-terraform` | 初回構築と緊急時の、Rails 基盤と ECR の Terraform、およびその state の操作 |
 | `rails-x-kamal` | IAM ユーザー `Washizu` として ECR、Secrets Manager、Session Manager を利用 |
-| `default` | 初回セットアップ、Terraform 実行用 IAM、Kamal 用 IAM、GitHub Actions デプロイ用 IAM、state バケットの Terraform とその state の操作 |
+| `default` | 初回セットアップ、Terraform 実行用 IAM、Kamal 用 IAM、GitHub Actions 用 IAM、state バケットの Terraform とその state の操作 |
 
 #### Terraform の state を準備する
 
@@ -85,16 +85,19 @@ S3 のバージョニングで過去の state を保持し、Terraform は `.tfl
 | `terraform/bootstrap/ecr/` | `rails-x/bootstrap/terraform.tfstate` |
 | `terraform/iam/local/terraform/` | `rails-x/iam/local/terraform/terraform.tfstate` |
 | `terraform/iam/local/kamal/` | `rails-x/iam/local/kamal/terraform.tfstate` |
-| `terraform/iam/github-actions/` | `rails-x/iam/github-actions/terraform.tfstate` |
+| `terraform/iam/github-actions/deploy/` | `rails-x/iam/github-actions/terraform.tfstate` |
+| `terraform/iam/github-actions/terraform/` | `rails-x/iam/github-actions/terraform/terraform.tfstate` |
 | `terraform/bootstrap/state-backend/` | `rails-x/state-backend/terraform.tfstate` |
 
 各構成の `local.auto.tfvars` に同じ `aws_account_id` を指定します。Kamal 用 IAM と
-GitHub Actions デプロイ用 IAM には Rails EC2 の `ec2_instance_id` も指定します。
+GitHub Actions デプロイ用 IAM には Rails EC2 の `ec2_instance_id` を、Rails 基盤の `terraform/` には
+EC2 に登録する SSH 公開鍵の `ssh_public_key` も指定します。
 state と変数ファイルは Git の管理対象外です。
 
 ```hcl
 aws_account_id  = "123456789012"
 ec2_instance_id = "i-0123456789abcdef0" # Kamal 用 IAM と GitHub Actions デプロイ用 IAM
+ssh_public_key  = "ssh-ed25519 AAAA..." # Rails 基盤
 ```
 
 AWS アカウントを確認し、以下のコマンドを同じシェルで実行します。`tf_init` は S3 バックエンドの
@@ -225,7 +228,7 @@ AWS_PROFILE=default tf_init terraform/iam/local/kamal
 AWS_PROFILE=default tf_init terraform/bootstrap/state-backend
 ```
 
-Terraform は Kamal 用の SSH 公開鍵を `~/.ssh/id_ed25519.pub` から読み込みます。
+`ssh_public_key` には、Kamal が使う `~/.ssh/id_ed25519.pub` の内容を指定します。
 パスフレーズ付きの鍵は、先に `ssh-add ~/.ssh/id_ed25519` で登録します。
 
 Kamal は Mac の `rails-x-kamal` プロファイルを使い、AWS Secrets Manager の
@@ -245,6 +248,9 @@ ruby -rjson -rsecurerandom -e 'STDOUT.write(JSON.generate(SECRET_KEY_BASE: Secur
 ```
 
 ### 2. ECR と EC2 を作る
+
+初回の構築は手元から実行します。構築後の変更は
+[GitHub Actions から適用します](#5-github-actions-で-terraform-を実行する)。
 
 Rails EC2 は 8 GiB の gp3 ルートボリュームで常時稼働させます。
 インターネットへの外向き通信には IPv6 のみを使います。
@@ -359,15 +365,15 @@ GitHub の `production` 環境は `main` のみに制限します。環境の変
 `KAMAL_ECR_REPOSITORY` には Terraform が作成した ECR リポジトリの名前
 （現在は `practice-terraform-rails`）を指定します。
 
-デプロイ用ロールと権限は `terraform/iam/github-actions/` で管理します。
+デプロイ用ロールと権限は `terraform/iam/github-actions/deploy/` で管理します。
 この構成では、アカウントに登録済みの GitHub OIDC プロバイダーを参照します。
 `ec2_instance_id` には GitHub の `KAMAL_EC2_INSTANCE_ID` と同じ値を指定します。
 上記の S3 初期化と同じシェルで、管理用の AWS プロファイルから実行します。
 
 ```sh
-AWS_PROFILE=default tf_init terraform/iam/github-actions
-AWS_PROFILE=default terraform -chdir=terraform/iam/github-actions plan
-AWS_PROFILE=default terraform -chdir=terraform/iam/github-actions apply
+AWS_PROFILE=default tf_init terraform/iam/github-actions/deploy
+AWS_PROFILE=default terraform -chdir=terraform/iam/github-actions/deploy plan
+AWS_PROFILE=default terraform -chdir=terraform/iam/github-actions/deploy apply
 ```
 
 既存のロールとポリシーは、この構成の S3 state に取り込み済みです。
@@ -384,7 +390,65 @@ bin/kamal deploy --skip-push --version "$version"
 コンテナが削除済みなら、ECR に残っているタグを `--skip-push` で再デプロイします。
 更新後と切り戻し後は、Session Manager のポートフォワード経由で `/up` を確認します。
 
-### 5. RDS の検証と練習環境の片付け
+### 5. GitHub Actions で Terraform を実行する
+
+Rails 基盤（`terraform/`）と ECR（`terraform/bootstrap/ecr/`）の変更は、**Terraform** ワークフローで適用します。
+IAM と state バケットの構成は、Actions が自分の権限や state の保存先を変更できないように、手元から適用します。
+
+1. PR を作ると `plan` が動きます。実行結果の Summary で差分を確認します。フォークと Dependabot の PR では動きません。
+2. `main` にマージすると、もう一度 `plan` が動きます。差分がなければここで終わります。
+3. 差分があれば承認待ちになります。Summary を確認し、**Review deployments** から `terraform` を承認します。
+4. 承認した `plan` が、ECR、Rails 基盤の順にそのまま適用されます。
+
+リソースの削除や作り直しを含む場合は、Summary の先頭に警告と対象のリソースが表示されます。
+`plan` の結果は誰でも閲覧できるため、秘密情報を扱う変数や出力には `sensitive = true` を指定します。
+
+アプリのデプロイは Terraform の承認を待ちません。新しいインフラが必要なアプリの変更は、
+Terraform の PR を適用してから別の PR でマージします。
+
+承認前に `main` の Terraform がさらに変更された場合、古い実行の `apply` は失敗します。最新の実行を承認してください。
+`apply` が途中で失敗した場合や、`plan` ファイルの保存期限の 7 日を過ぎた場合は、**Actions** の **Terraform** から
+**Run workflow** を `main` で実行し、新しい `plan` を確認して承認します。
+
+#### 初回設定
+
+先に GitHub に `terraform` 環境を作り、**Required reviewers** に承認者を追加して、デプロイできるブランチを `main` のみに制限します。
+**Prevent self-review** は、1 人で運用する場合は無効にします。
+
+次に、Terraform 用のロールと権限を管理する `terraform/iam/github-actions/terraform/` を適用し、
+`rails-x-github-terraform-plan` と `rails-x-github-terraform-apply` のロールを作ります。`plan` 用は読み取り専用で、`apply` 用は
+GitHub の `terraform` 環境のジョブだけが引き受けられます。
+承認と `main` への限定は環境の設定だけで効くため、環境を保護する前にロールを作らないでください。
+S3 初期化と同じシェルで、管理用の AWS プロファイルから実行します。
+
+```sh
+AWS_PROFILE=default tf_init terraform/iam/github-actions/terraform
+AWS_PROFILE=default terraform -chdir=terraform/iam/github-actions/terraform plan
+AWS_PROFILE=default terraform -chdir=terraform/iam/github-actions/terraform apply
+```
+
+リポジトリの Actions secrets に次の値を登録します。ログで伏せるため、変数ではなく secrets を使います。
+
+| secret | 値 |
+| --- | --- |
+| `AWS_ACCOUNT_ID` | AWS アカウント ID |
+| `TERRAFORM_SSH_PUBLIC_KEY` | `terraform/local.auto.tfvars` の `ssh_public_key` と同じ値 |
+| `TERRAFORM_PLAN_PASSPHRASE` | `plan` ファイルの暗号化に使うランダムな文字列（`openssl rand -hex 32` などで生成） |
+
+#### EC2 を作り直した場合
+
+インスタンス ID と SSH ホスト鍵が変わるため、`apply` の後に次の作業が必要です。
+
+1. Kamal 用 IAM と GitHub Actions デプロイ用 IAM の `ec2_instance_id` を更新し、手元から適用する。
+2. GitHub の `production` 環境の `KAMAL_EC2_INSTANCE_ID` と `KAMAL_SSH_HOST_KEY` を更新する。
+3. [初回デプロイと起動確認](#3-初回デプロイと起動確認)の手順で Kamal をセットアップする。
+
+#### 手元から適用する場合
+
+Actions を使えない緊急時は、`rails-x-terraform` で[ECR と EC2 を作る](#2-ecr-と-ec2-を作る)のコマンドを実行します。
+state のロックは Actions と共通です。適用した変更は `main` にも反映します。
+
+### 6. RDS の検証と練習環境の片付け
 
 RDS を検証するときは、`terraform/network.tf` と `terraform/rails.tf` の RDS 関連ブロックを戻し、
 管理者パスワードを `TF_VAR_rds_admin_password` で渡します。

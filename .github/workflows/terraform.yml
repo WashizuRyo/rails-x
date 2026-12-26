@@ -1,0 +1,163 @@
+name: Terraform
+
+on:
+  pull_request:
+    paths: &paths
+      - terraform/**
+      - '!terraform/iam/**'
+      - '!terraform/bootstrap/state-backend/**'
+      - .github/workflows/terraform.yml
+      - .github/scripts/terraform-*
+  push:
+    branches: [ main ]
+    paths: *paths
+  workflow_dispatch:
+
+concurrency:
+  # Only a newer push to the same pull request cancels a run. Runs on main may be applying changes.
+  group: terraform-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  AWS_REGION: ap-northeast-1
+  TERRAFORM_PLAN_PASSPHRASE: ${{ secrets.TERRAFORM_PLAN_PASSPHRASE }}
+  TERRAFORM_VERSION: 1.17.3
+  TF_IN_AUTOMATION: "true"
+  TF_VAR_aws_account_id: ${{ secrets.AWS_ACCOUNT_ID }}
+  TF_VAR_ssh_public_key: ${{ secrets.TERRAFORM_SSH_PUBLIC_KEY }}
+
+jobs:
+  plan:
+    name: Plan
+    # Pull requests from forks and Dependabot do not receive the secrets or an OIDC token.
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]' ||
+      github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      changed: ${{ steps.plan.outputs.changed }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v4.0.1
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+          terraform_wrapper: false
+
+      - name: Authenticate to AWS with the read-only role
+        uses: aws-actions/configure-aws-credentials@v6.3.3
+        with:
+          aws-region: ${{ env.AWS_REGION }}
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/rails-x-github-terraform-plan
+          role-session-name: rails-x-plan-${{ github.run_id }}-${{ github.run_attempt }}
+          mask-aws-account-id: true
+
+      - name: Initialize Terraform
+        run: bash .github/scripts/terraform-init
+
+      - name: Plan
+        id: plan
+        run: |
+          mkdir "$RUNNER_TEMP/plans"
+          bash .github/scripts/terraform-plan "$RUNNER_TEMP/plans"
+
+      # Anyone can download artifacts from a public repository, and a plan file contains unmasked values.
+      - name: Encrypt the plan files
+        if: github.event_name != 'pull_request' && steps.plan.outputs.changed == 'true'
+        run: |
+          cd "$RUNNER_TEMP/plans"
+          tar -c -- *.tfplan |
+            gpg --batch --pinentry-mode loopback --passphrase-fd 3 \
+              --symmetric --cipher-algo AES256 \
+              --output "$RUNNER_TEMP/plans.tar.gpg" 3<<<"$TERRAFORM_PLAN_PASSPHRASE"
+
+      - name: Upload the encrypted plan files
+        if: github.event_name != 'pull_request' && steps.plan.outputs.changed == 'true'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: terraform-plans
+          path: ${{ runner.temp }}/plans.tar.gpg
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  apply:
+    name: Apply
+    needs: plan
+    if: github.event_name != 'pull_request' && needs.plan.outputs.changed == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    # This environment requires approval, and only its jobs can assume the apply role.
+    environment: terraform
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout the planned commit
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check that main has no newer Terraform changes
+        run: |
+          git fetch --quiet --depth=1 origin main
+          if ! git diff --quiet HEAD FETCH_HEAD -- terraform ':!terraform/iam' ':!terraform/bootstrap/state-backend'; then
+            echo "::error::main has newer Terraform changes. Approve the latest Terraform run instead."
+            exit 1
+          fi
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v4.0.1
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+          terraform_wrapper: false
+
+      - name: Download the encrypted plan files
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: terraform-plans
+          path: ${{ runner.temp }}
+
+      - name: Authenticate to AWS with the apply role
+        uses: aws-actions/configure-aws-credentials@v6.3.3
+        with:
+          aws-region: ${{ env.AWS_REGION }}
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/rails-x-github-terraform-apply
+          role-session-name: rails-x-apply-${{ github.run_id }}-${{ github.run_attempt }}
+          mask-aws-account-id: true
+
+      - name: Initialize Terraform
+        run: bash .github/scripts/terraform-init
+
+      - name: Apply the approved plans
+        run: |
+          mkdir "$RUNNER_TEMP/plans"
+          # Decrypt to a file first so that a corrupted or modified archive is never extracted.
+          gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 3 \
+            --output "$RUNNER_TEMP/plans.tar" \
+            --decrypt "$RUNNER_TEMP/plans.tar.gpg" 3<<<"$TERRAFORM_PLAN_PASSPHRASE"
+          tar -x -f "$RUNNER_TEMP/plans.tar" -C "$RUNNER_TEMP/plans"
+
+          for config in ecr:terraform/bootstrap/ecr rails:terraform; do
+            plan="$RUNNER_TEMP/plans/${config%%:*}.tfplan"
+            if [[ -f "$plan" ]]; then
+              terraform -chdir="${config#*:}" apply -input=false -no-color -lock-timeout=5m "$plan"
+            fi
+          done
