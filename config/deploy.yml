@@ -40,11 +40,28 @@ proxy:
 env:
   secret:
     - "SECRET_KEY_BASE:KAMAL_SECRET_KEY_BASE"
+    - "DATABASE_URL:KAMAL_DATABASE_URL"
+
+accessories:
+  db:
+    # Rails connects to this name. Ruby rejects database URLs with an underscore in the host.
+    service: rails-x-db
+    image: postgres:16
+    role: web
+    env:
+      clear:
+        POSTGRES_USER: rails_x
+        POSTGRES_DB: rails_x_production
+      secret:
+        - "POSTGRES_PASSWORD:KAMAL_POSTGRES_PASSWORD"
+    # A named volume survives "kamal accessory remove", unlike a directory.
+    volumes:
+      - rails-x-db-data:/var/lib/postgresql/data
 
 aliases:
   console: app exec --interactive --reuse "bin/rails console"
   shell: app exec --interactive --reuse "bash"
   logs: app logs -f
-  dbc: app exec --interactive --reuse "bin/rails dbconsole --include-password"
+  dbc: accessory exec db --interactive --reuse "psql -U rails_x rails_x_production"
 
 asset_path: /rails/public/assets

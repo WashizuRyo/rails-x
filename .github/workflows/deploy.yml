@@ -119,12 +119,14 @@ jobs:
           EOF
 
           KAMAL_REGISTRY_PASSWORD=$(aws ecr get-login-password)
-          KAMAL_SECRET_KEY_BASE=$(aws secretsmanager get-secret-value \
-            --secret-id rails-x/production --query SecretString --output text \
-            | jq -er '.SECRET_KEY_BASE | strings | select(length > 0)')
+          production_secrets=$(aws secretsmanager get-secret-value \
+            --secret-id rails-x/production --query SecretString --output text)
+          KAMAL_SECRET_KEY_BASE=$(jq -er '.SECRET_KEY_BASE | strings | select(length > 0)' <<<"$production_secrets")
+          KAMAL_POSTGRES_PASSWORD=$(jq -er '.POSTGRES_PASSWORD | strings | select(length > 0)' <<<"$production_secrets")
           echo "::add-mask::$KAMAL_REGISTRY_PASSWORD"
           echo "::add-mask::$KAMAL_SECRET_KEY_BASE"
-          export KAMAL_REGISTRY_PASSWORD KAMAL_SECRET_KEY_BASE
+          echo "::add-mask::$KAMAL_POSTGRES_PASSWORD"
+          export KAMAL_REGISTRY_PASSWORD KAMAL_SECRET_KEY_BASE KAMAL_POSTGRES_PASSWORD
 
           bundle exec kamal server exec --raw 'docker --version'
           bundle exec kamal deploy --skip-push --version "$DEPLOY_SHA"
