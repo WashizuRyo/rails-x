@@ -12,17 +12,6 @@ resource "aws_subnet" "public" {
   ipv6_cidr_block   = cidrsubnet(aws_vpc.main.ipv6_cidr_block, 8, 0)
 }
 
-# resource "aws_subnet" "database" {
-#   for_each = {
-#     ap-northeast-1a = "10.42.11.0/24"
-#     ap-northeast-1c = "10.42.12.0/24"
-#   }
-#
-#   vpc_id            = aws_vpc.main.id
-#   availability_zone = each.key
-#   cidr_block        = each.value
-# }
-
 resource "aws_egress_only_internet_gateway" "main" {
   vpc_id = aws_vpc.main.id
 }
@@ -51,16 +40,3 @@ resource "aws_vpc_security_group_egress_rule" "rails" {
   cidr_ipv6         = "::/0"
   ip_protocol       = "-1"
 }
-
-# resource "aws_security_group" "database" {
-#   name   = "practice-terraform-database"
-#   vpc_id = aws_vpc.main.id
-# }
-
-# resource "aws_vpc_security_group_ingress_rule" "postgresql" {
-#   security_group_id            = aws_security_group.database.id
-#   referenced_security_group_id = aws_security_group.rails.id
-#   ip_protocol                  = "tcp"
-#   from_port                    = 5432
-#   to_port                      = 5432
-# }

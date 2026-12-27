@@ -50,6 +50,7 @@ Terraform で作った AWS 環境に、Kamal で Rails をデプロイします�
 | リージョン | 東京（`ap-northeast-1`） |
 | EC2 | `t4g.small`（Arm、2 GiB）、Ubuntu 24.04、暗号化した `gp3` 8 GiB |
 | ECR | `practice-terraform-rails`。コミット SHA のタグは上書き不可 |
+| DB | EC2 内の PostgreSQL 16 コンテナ（Kamal の accessory）。外部には非公開 |
 | 接続 | 受信ルールなし。SSH も `/up` の確認も Session Manager 経由 |
 | Terraform の state | S3 の `rails-x-tfstate-<AWSアカウントID>` |
 
@@ -99,7 +100,7 @@ IAM と state バケットは、Actions が自分の権限を変更できない�
 - `plan` の結果は誰でも閲覧できます。秘密情報を扱う変数や出力には `sensitive = true` を指定します。
 - アプリのデプロイは Terraform の承認を待ちません。新しいインフラが必要なアプリの変更は、Terraform の適用後に別の PR でマージします。
 
-EC2 を作り直したときは ID と SSH ホスト鍵が変わるため、次の更新が必要です。
+EC2 を作り直すと、DB のデータはすべて消えます。ID と SSH ホスト鍵も変わるため、次の更新が必要です。
 
 1. `terraform/iam/local/kamal/` と `terraform/iam/github-actions/deploy/` の `ec2_instance_id` を更新し、手元から適用します。
 2. Session Manager で EC2 に接続し、`cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub` でホスト公開鍵を取得します。GitHub の `production` 環境の `KAMAL_EC2_INSTANCE_ID` と `KAMAL_SSH_HOST_KEY` を更新します。
@@ -138,6 +139,25 @@ bin/kamal rollback "$version"
 aws ssm start-session --region ap-northeast-1 --target "$KAMAL_EC2_INSTANCE_ID" \
   --document-name AWS-StartPortForwardingSession \
   --parameters portNumber=3000,localPortNumber=3000
+```
+
+### 本番の DB
+
+DB は `config/deploy.yml` の `accessories` で管理し、アプリのデプロイでは再起動しません。
+データは EC2 の Docker ボリューム `rails-x-db-data` にあり、**バックアップはありません**。
+EC2 の作り直しやディスクの故障で、データはすべて消えます。
+
+パスワードは、Secrets Manager の `rails-x/production` の `POSTGRES_PASSWORD` です。URL に埋め込むため、
+英数字だけにします。DB の作成後にシークレットだけを変えると接続できなくなるので、DB 側も `ALTER ROLE` で変更します。
+
+「手元からの操作」の接続先を設定してから実行します。
+
+```sh
+bin/kamal accessory boot db      # 初回の起動
+bin/kamal accessory details db   # 状態の確認
+bin/kamal accessory logs db      # ログの確認
+bin/kamal accessory reboot db    # 設定やイメージの変更の反映（DB が一時停止します）
+bin/kamal dbc                    # psql で接続
 ```
 
 ## Check
