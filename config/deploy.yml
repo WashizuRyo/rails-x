@@ -65,3 +65,6 @@ aliases:
   dbc: accessory exec db --interactive --reuse "psql -U rails_x rails_x_production"
 
 asset_path: /rails/public/assets
+
+# The default of 5 fills the 8 GB disk that the database shares.
+retain_containers: 2
