@@ -31,6 +31,6 @@ gh event listen --resource <PR URL> --follow \
 3. Run `gh pr checks` after each event and when the listener exits. Exit status 8 from the listener is a timeout, not a failure. If the checks are not finished and the listener has exited, start it again from step 1.
 4. The checks are finished when both CI and CodeRabbit are listed and none are pending. CodeRabbit can take a while to appear after a push. Then stop the listener and read the reviews and comments.
 
-It requires `gh` 2.105.0 or later and is a preview. If it is unavailable, use `gh pr checks --watch --interval 30`.
+It requires `gh` 2.105.0 or later and is a preview. If it is unavailable, use `gh pr checks --watch --interval 30`, and repeat it every 30 seconds until step 4 is satisfied.
 
 Report the PR URL, verification results, and any blockers. Leave merging and auto-merge to the user.
