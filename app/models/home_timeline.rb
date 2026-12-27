@@ -2,9 +2,17 @@ class HomeTimeline
   PER_PAGE = 35
   ELLIPSIS = :ellipsis
 
-  attr_reader :current_page, :last_page, :posts
+  attr_reader :current_page, :last_page, :posts, :tab
 
-  def initialize(posts:, page:)
+  def self.normalize_tab(value)
+    "following" if value == "following"
+  end
+
+  def initialize(viewer:, tab:, page:)
+    @tab = self.class.normalize_tab(tab)
+    posts = Post.newest_first
+    posts = posts.for_following(viewer) if @tab
+
     @last_page = [ posts.count.ceildiv(PER_PAGE), 1 ].max
     requested_page = Integer(page, 10, exception: false) if page.is_a?(String)
     @current_page = (requested_page || 1).clamp(1, last_page)
