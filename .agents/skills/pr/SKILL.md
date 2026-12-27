@@ -26,11 +26,10 @@ gh event listen --resource <PR URL> --follow \
   --event com.github.pull_request.check_suite.status.changed.v1 --timeout 30m
 ```
 
-1. Run it with a tool that notifies you of each output line, such as Monitor. If you are only notified when a command exits, omit `--follow` and start it again after each event.
-2. Earlier events are not replayed, so run `gh pr checks` once it prints `Listening for events.` to stderr, including after a reconnection.
-3. Run `gh pr checks` after each event. Once no checks are pending, stop the listener and read the reviews and comments.
-
-Exit status 8 from `gh event listen` is a timeout, not a failure.
+1. Run it in the background with stderr redirected to a file. Use a tool that notifies you of each output line, such as Monitor. If you are only notified when a command exits, omit `--follow`.
+2. Earlier events are not replayed. Each time stderr shows `Listening for events.`, including after a reconnection, run `gh pr checks`.
+3. Run `gh pr checks` after each event and when the listener exits. Exit status 8 from the listener is a timeout, not a failure. If checks are pending and the listener has exited, start it again from step 1.
+4. Once no checks are pending, stop the listener and read the reviews and comments.
 
 It requires `gh` 2.105.0 or later and is a preview. If it is unavailable, use `gh pr checks --watch --interval 30`.
 
