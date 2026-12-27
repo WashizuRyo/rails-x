@@ -19,4 +19,18 @@ Fix in-scope CI failures and CodeRabbit findings, verify the fixes, and push to 
 
 Wait for required CI to pass and CodeRabbit to finish on the latest commit. [Request a review](https://docs.coderabbit.ai/guides/commands) if needed. Repeat until no actionable findings remain.
 
+Wait with `gh event listen` instead of polling or `gh pr checks --watch`. CI and CodeRabbit each send this event when they complete:
+
+```sh
+gh event listen --resource <PR URL> --follow \
+  --event com.github.pull_request.check_suite.status.changed.v1 --timeout 30m
+```
+
+1. Run it in the background with stderr redirected to a file. Use a tool that notifies you of each output line, such as Monitor. If you are only notified when a command exits, omit `--follow`.
+2. Earlier events are not replayed. Each time stderr shows `Listening for events.`, including after a reconnection, run `gh pr checks`.
+3. Run `gh pr checks` after each event and when the listener exits. Exit status 8 from the listener is a timeout, not a failure. If the checks are not finished and the listener has exited, start it again from step 1.
+4. The checks are finished when both CI and CodeRabbit are listed and none are pending. CodeRabbit can take a while to appear after a push. Then stop the listener and read the reviews and comments.
+
+It requires `gh` 2.105.0 or later and is a preview. If it is unavailable, use `gh pr checks --watch --interval 30`, and repeat it every 30 seconds until step 4 is satisfied.
+
 Report the PR URL, verification results, and any blockers. Leave merging and auto-merge to the user.
