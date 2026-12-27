@@ -28,8 +28,8 @@ gh event listen --resource <PR URL> --follow \
 
 1. Run it in the background with stderr redirected to a file. Use a tool that notifies you of each output line, such as Monitor. If you are only notified when a command exits, omit `--follow`.
 2. Earlier events are not replayed. Each time stderr shows `Listening for events.`, including after a reconnection, run `gh pr checks`.
-3. Run `gh pr checks` after each event and when the listener exits. Exit status 8 from the listener is a timeout, not a failure. If checks are pending and the listener has exited, start it again from step 1.
-4. Once no checks are pending, stop the listener and read the reviews and comments.
+3. Run `gh pr checks` after each event and when the listener exits. Exit status 8 from the listener is a timeout, not a failure. If the checks are not finished and the listener has exited, start it again from step 1.
+4. The checks are finished when both CI and CodeRabbit are listed and none are pending. CodeRabbit can take a while to appear after a push. Then stop the listener and read the reviews and comments.
 
 It requires `gh` 2.105.0 or later and is a preview. If it is unavailable, use `gh pr checks --watch --interval 30`.
 
