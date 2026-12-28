@@ -10,6 +10,8 @@ locals {
   ecr_repo_arn     = "arn:aws:ecr:${local.region}:${var.aws_account_id}:repository/practice-terraform-rails"
   ssm_policy_arn   = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
   ec2_boundary_arn = "arn:aws:iam::${var.aws_account_id}:policy/rails-x-ec2-boundary"
+
+  cloudfront_service_role_arn = "arn:aws:iam::${var.aws_account_id}:role/aws-service-role/vpcorigin.cloudfront.amazonaws.com/AWSServiceRoleForCloudFrontVPCOrigin"
 }
 
 # Shared by the local and GitHub Actions roles that apply the Rails infrastructure and ECR configurations.
@@ -38,6 +40,7 @@ output "json" {
         Effect = "Allow"
         Action = [
           "ec2:Describe*",
+          "ec2:GetManagedPrefixListEntries",
           "ec2:GetSecurityGroupsForVpc",
         ]
         Resource  = "*"
@@ -49,8 +52,11 @@ output "json" {
           "ec2:AssociateRouteTable",
           "ec2:AssociateSubnetCidrBlock",
           "ec2:AssociateVpcCidrBlock",
+          "ec2:AttachInternetGateway",
           "ec2:AuthorizeSecurityGroupEgress",
+          "ec2:AuthorizeSecurityGroupIngress",
           "ec2:CreateEgressOnlyInternetGateway",
+          "ec2:CreateInternetGateway",
           "ec2:CreateRoute",
           "ec2:CreateRouteTable",
           "ec2:CreateSecurityGroup",
@@ -58,6 +64,7 @@ output "json" {
           "ec2:CreateTags",
           "ec2:CreateVpc",
           "ec2:DeleteEgressOnlyInternetGateway",
+          "ec2:DeleteInternetGateway",
           "ec2:DeleteKeyPair",
           "ec2:DeleteRoute",
           "ec2:DeleteRouteTable",
@@ -65,6 +72,7 @@ output "json" {
           "ec2:DeleteSubnet",
           "ec2:DeleteTags",
           "ec2:DeleteVpc",
+          "ec2:DetachInternetGateway",
           "ec2:DisassociateRouteTable",
           "ec2:DisassociateSubnetCidrBlock",
           "ec2:DisassociateVpcCidrBlock",
@@ -138,6 +146,41 @@ output "json" {
         Action    = "iam:PassRole"
         Resource  = local.ec2_role_arn
         Condition = { StringEquals = { "iam:PassedToService" = "ec2.amazonaws.com" } }
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "cloudfront:CreateDistribution",
+          "cloudfront:CreateVpcOrigin",
+          "cloudfront:ListCachePolicies",
+          "cloudfront:ListOriginRequestPolicies",
+        ]
+        Resource = "*"
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "cloudfront:DeleteDistribution",
+          "cloudfront:DeleteVpcOrigin",
+          "cloudfront:GetCachePolicy",
+          "cloudfront:GetDistribution",
+          "cloudfront:GetDistributionConfig",
+          "cloudfront:GetOriginRequestPolicy",
+          "cloudfront:GetVpcOrigin",
+          "cloudfront:ListTagsForResource",
+          "cloudfront:TagResource",
+          "cloudfront:UntagResource",
+          "cloudfront:UpdateDistribution",
+          "cloudfront:UpdateVpcOrigin",
+        ]
+        Resource = "arn:aws:cloudfront::${var.aws_account_id}:*"
+      },
+      {
+        # CloudFront creates this role together with the first VPC origin.
+        Effect    = "Allow"
+        Action    = "iam:CreateServiceLinkedRole"
+        Resource  = local.cloudfront_service_role_arn
+        Condition = { StringEquals = { "iam:AWSServiceName" = "vpcorigin.cloudfront.amazonaws.com" } }
       },
     ]
   })

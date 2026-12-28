@@ -75,7 +75,7 @@ resource "aws_iam_role_policy" "terraform_plan" {
     Statement = [
       {
         Effect    = "Allow"
-        Action    = "ec2:Describe*"
+        Action    = ["ec2:Describe*", "ec2:GetManagedPrefixListEntries"]
         Resource  = "*"
         Condition = { StringEquals = { "aws:RequestedRegion" = local.region } }
       },
@@ -104,6 +104,22 @@ resource "aws_iam_role_policy" "terraform_plan" {
         Effect   = "Allow"
         Action   = ["iam:GetInstanceProfile", "iam:ListInstanceProfileTags"]
         Resource = "arn:aws:iam::${var.aws_account_id}:instance-profile/rails-x-ec2"
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["cloudfront:ListCachePolicies", "cloudfront:ListOriginRequestPolicies"]
+        Resource = "*"
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "cloudfront:GetCachePolicy",
+          "cloudfront:GetDistribution",
+          "cloudfront:GetOriginRequestPolicy",
+          "cloudfront:GetVpcOrigin",
+          "cloudfront:ListTagsForResource",
+        ]
+        Resource = "arn:aws:cloudfront::${var.aws_account_id}:*"
       },
       {
         Effect   = "Allow"
