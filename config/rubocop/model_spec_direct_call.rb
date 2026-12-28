@@ -20,7 +20,7 @@ module RuboCop
         MSG = "Call `%<class_name>s` directly in each example instead of wrapping it in `%<method>s`."
 
         def_node_matcher :described_class_name, <<~PATTERN
-          (any_block (send {nil? (const {nil? cbase} :RSpec)} :describe $const ...) ...)
+          (any_block (send {nil? (const {nil? cbase} :RSpec)} {:describe :context} $const ...) ...)
         PATTERN
 
         def_node_matcher :described_class_call?, "(call {nil? self} :described_class)"
