@@ -61,7 +61,7 @@ RSpec.describe "/", type: :request do
         edit_links = articles.css(".post-actions a")
         expect(edit_links.map(&:text)).to eq([ "編集", "編集" ])
         expect(edit_links.map { |link| link["href"] }).to eq([
-          edit_post_path(own_newer_post, page: 1), edit_post_path(own_post, page: 1)
+          edit_post_path(own_newer_post, return_to: root_path(page: 1)), edit_post_path(own_post, return_to: root_path(page: 1))
         ])
       end
 
@@ -74,7 +74,7 @@ RSpec.describe "/", type: :request do
 
         forms = page.css("main > section .post-actions form")
         expect(forms.map { |form| form["action"] }).to eq([
-          post_path(own_post, page: 1), post_path(own_older_post, page: 1)
+          post_path(own_post, return_to: root_path(page: 1)), post_path(own_older_post, return_to: root_path(page: 1))
         ])
         forms.each do |form|
           expect(form["method"]).to eq("post")

@@ -1,9 +1,9 @@
 <main>
   <h1>ポストを編集</h1>
 
-  <%= form_with model: @post, url: post_path(@post, **@post_navigation) do |form| %>
+  <%= form_with model: @post, url: post_path(@post, return_to: (return_path if params[:return_to])) do |form| %>
     <%= render "posts/body_field", form: form %>
     <%= form.submit "保存" %>
-    <%= link_to "キャンセル", @post_return_path %>
+    <%= link_to "キャンセル", return_path %>
   <% end %>
 </main>
