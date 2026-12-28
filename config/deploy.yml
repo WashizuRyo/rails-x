@@ -34,8 +34,9 @@ proxy:
     path: /up
   run:
     http_port: 3000
+    # CloudFront connects to the private IPv4 address. The security group blocks everything else.
     bind_ips:
-      - 127.0.0.1
+      - 0.0.0.0
 
 env:
   secret:
