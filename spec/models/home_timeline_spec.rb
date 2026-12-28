@@ -5,10 +5,6 @@ RSpec.describe HomeTimeline, type: :model do
   let(:followed_user) { User.create!(email: "followed@example.com", password: "password123") }
   let(:other_user) { User.create!(email: "other@example.com", password: "password123") }
 
-  def build_timeline(tab: nil, page: nil)
-    HomeTimeline.new(viewer: viewer, tab: tab, page: page)
-  end
-
   describe ".normalize_tab" do
     it "フォロー中タブの指定だけを採用する" do
       expect(HomeTimeline.normalize_tab("following")).to eq("following")
@@ -29,21 +25,21 @@ RSpec.describe HomeTimeline, type: :model do
       before { viewer.outgoing_follows.create!(followed: followed_user) }
 
       it "タブの指定がなければ全ユーザーのポストを日時とIDの降順で返す" do
-        timeline = build_timeline
+        timeline = HomeTimeline.new(viewer: viewer, tab: nil, page: nil)
 
         expect(timeline.tab).to be_nil
         expect(timeline.posts).to eq([ other_post, own_post, followed_post, old_post ])
       end
 
       it "フォロー中タブでは自分とフォロー先のポストだけを日時とIDの降順で返す" do
-        timeline = build_timeline(tab: "following")
+        timeline = HomeTimeline.new(viewer: viewer, tab: "following", page: nil)
 
         expect(timeline.tab).to eq("following")
         expect(timeline.posts).to eq([ own_post, followed_post, old_post ])
       end
 
       it "不正なタブの指定では全ユーザーのポストを返す" do
-        timeline = build_timeline(tab: "unknown")
+        timeline = HomeTimeline.new(viewer: viewer, tab: "unknown", page: nil)
 
         expect(timeline.tab).to be_nil
         expect(timeline.posts).to eq([ other_post, own_post, followed_post, old_post ])
@@ -55,7 +51,7 @@ RSpec.describe HomeTimeline, type: :model do
       let!(:posts) { Array.new(35) { |index| viewer.posts.create!(body: "ポスト#{index}", created_at: same_time) } }
 
       it "35件なら1ページに収める" do
-        timeline = build_timeline
+        timeline = HomeTimeline.new(viewer: viewer, tab: nil, page: nil)
 
         expect(timeline.last_page).to eq(1)
         expect(timeline.posts).to eq(posts.reverse)
@@ -64,49 +60,48 @@ RSpec.describe HomeTimeline, type: :model do
       it "36件なら重複や抜けなく2ページに分ける" do
         newest_post = viewer.posts.create!(body: "36件目のポスト", created_at: same_time)
 
-        expect(build_timeline.last_page).to eq(2)
-        expect(build_timeline(page: "1").posts).to eq([ newest_post, *posts.drop(1).reverse ])
-        expect(build_timeline(page: "2").posts).to eq([ posts.first ])
+        expect(HomeTimeline.new(viewer: viewer, tab: nil, page: nil).last_page).to eq(2)
+        expect(HomeTimeline.new(viewer: viewer, tab: nil, page: "1").posts).to eq([ newest_post, *posts.drop(1).reverse ])
+        expect(HomeTimeline.new(viewer: viewer, tab: nil, page: "2").posts).to eq([ posts.first ])
       end
 
       it "フォロー中タブのページ数に対象外のポストを含めない" do
         other_user.posts.create!(body: "対象外のポスト")
 
-        expect(build_timeline.last_page).to eq(2)
-        expect(build_timeline(tab: "following").last_page).to eq(1)
+        expect(HomeTimeline.new(viewer: viewer, tab: nil, page: nil).last_page).to eq(2)
+        expect(HomeTimeline.new(viewer: viewer, tab: "following", page: nil).last_page).to eq(1)
       end
     end
   end
 
   describe "#pagination_items" do
-    let(:post_count) { 11 }
+    let(:post_count) { 351 }
 
     before do
-      stub_const("HomeTimeline::PER_PAGE", 1)
-      post_count.times { |index| viewer.posts.create!(body: "ポスト#{index}") }
+      viewer.posts.insert_all!(Array.new(post_count) { |index| { body: "ポスト#{index}" } })
     end
 
     it "先頭ページでは後ろのページ番号の間に省略を入れる" do
-      expect(build_timeline(page: "1").pagination_items).to eq([ 1, 2, 3, :ellipsis, 11 ])
+      expect(HomeTimeline.new(viewer: viewer, tab: nil, page: "1").pagination_items).to eq([ 1, 2, 3, :ellipsis, 11 ])
     end
 
     it "中央のページでは前後のページ番号の間に省略を入れる" do
-      expect(build_timeline(page: "6").pagination_items).to eq([ 1, :ellipsis, 4, 5, 6, 7, 8, :ellipsis, 11 ])
+      expect(HomeTimeline.new(viewer: viewer, tab: nil, page: "6").pagination_items).to eq([ 1, :ellipsis, 4, 5, 6, 7, 8, :ellipsis, 11 ])
     end
 
     it "末尾ページでは前のページ番号の間に省略を入れる" do
-      expect(build_timeline(page: "11").pagination_items).to eq([ 1, :ellipsis, 9, 10, 11 ])
+      expect(HomeTimeline.new(viewer: viewer, tab: nil, page: "11").pagination_items).to eq([ 1, :ellipsis, 9, 10, 11 ])
     end
 
     it "飛ばすページが1つでも省略を入れる" do
-      expect(build_timeline(page: "5").pagination_items).to eq([ 1, :ellipsis, 3, 4, 5, 6, 7, :ellipsis, 11 ])
+      expect(HomeTimeline.new(viewer: viewer, tab: nil, page: "5").pagination_items).to eq([ 1, :ellipsis, 3, 4, 5, 6, 7, :ellipsis, 11 ])
     end
 
     context "ページ番号が連続している場合" do
-      let(:post_count) { 5 }
+      let(:post_count) { 175 }
 
       it "省略を入れずに全ページ番号を返す" do
-        expect(build_timeline(page: "3").pagination_items).to eq([ 1, 2, 3, 4, 5 ])
+        expect(HomeTimeline.new(viewer: viewer, tab: nil, page: "3").pagination_items).to eq([ 1, 2, 3, 4, 5 ])
       end
     end
 
@@ -114,7 +109,7 @@ RSpec.describe HomeTimeline, type: :model do
       let(:post_count) { 0 }
 
       it "1ページ目だけを返す" do
-        timeline = build_timeline(page: nil)
+        timeline = HomeTimeline.new(viewer: viewer, tab: nil, page: nil)
 
         expect(timeline.current_page).to eq(1)
         expect(timeline.last_page).to eq(1)
@@ -124,33 +119,32 @@ RSpec.describe HomeTimeline, type: :model do
   end
 
   describe "#current_page" do
-    let(:post_count) { 11 }
+    let(:post_count) { 351 }
 
     before do
-      stub_const("HomeTimeline::PER_PAGE", 1)
-      post_count.times { |index| viewer.posts.create!(body: "ポスト#{index}") }
+      viewer.posts.insert_all!(Array.new(post_count) { |index| { body: "ポスト#{index}" } })
     end
 
     it "ページ指定がなければ先頭ページを返す" do
-      expect(build_timeline(page: nil).current_page).to eq(1)
+      expect(HomeTimeline.new(viewer: viewer, tab: nil, page: nil).current_page).to eq(1)
     end
 
     it "範囲内のページ番号を採用する" do
-      expect(build_timeline(page: "2").current_page).to eq(2)
+      expect(HomeTimeline.new(viewer: viewer, tab: nil, page: "2").current_page).to eq(2)
     end
 
     it "数字で始まる不正な文字列では先頭ページを返す" do
-      expect(build_timeline(page: "2abc").current_page).to eq(1)
+      expect(HomeTimeline.new(viewer: viewer, tab: nil, page: "2abc").current_page).to eq(1)
     end
 
     it "先頭より小さいページ番号を先頭に補正する" do
-      expect(build_timeline(page: "0").current_page).to eq(1)
-      expect(build_timeline(page: "-2").current_page).to eq(1)
+      expect(HomeTimeline.new(viewer: viewer, tab: nil, page: "0").current_page).to eq(1)
+      expect(HomeTimeline.new(viewer: viewer, tab: nil, page: "-2").current_page).to eq(1)
     end
 
     it "末尾より大きいページ番号を末尾に補正する" do
-      expect(build_timeline(page: "12").current_page).to eq(11)
-      expect(build_timeline(page: "9" * 100).current_page).to eq(11)
+      expect(HomeTimeline.new(viewer: viewer, tab: nil, page: "12").current_page).to eq(11)
+      expect(HomeTimeline.new(viewer: viewer, tab: nil, page: "9" * 100).current_page).to eq(11)
     end
   end
 end
