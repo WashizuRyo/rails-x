@@ -51,7 +51,8 @@ Terraform で作った AWS 環境に、Kamal で Rails をデプロイします�
 | EC2 | `t4g.small`（Arm、2 GiB）、Ubuntu 24.04、暗号化した `gp3` 8 GiB |
 | ECR | `practice-terraform-rails`。コミット SHA のタグは上書き不可 |
 | DB | EC2 内の PostgreSQL 16 コンテナ（Kamal の accessory）。外部には非公開 |
-| 接続 | 受信ルールなし。SSH も `/up` の確認も Session Manager 経由 |
+| 公開 | CloudFront の VPC オリジン経由。EC2 が受信するのは CloudFront からの 3000 番だけ |
+| 管理用の接続 | SSH は Session Manager 経由 |
 | Terraform の state | S3 の `rails-x-tfstate-<AWSアカウントID>` |
 
 ### IAM
@@ -105,6 +106,20 @@ EC2 を作り直すと、DB のデータはすべて消えます。ID と SSH �
 1. `terraform/iam/local/kamal/` と `terraform/iam/github-actions/deploy/` の `ec2_instance_id` を更新し、手元から適用します。
 2. Session Manager で EC2 に接続し、`cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub` でホスト公開鍵を取得します。GitHub の `production` 環境の `KAMAL_EC2_INSTANCE_ID` と `KAMAL_SSH_HOST_KEY` を更新します。
 3. 下記の接続先を設定し、`bin/kamal setup --skip-push --version <公開済みのコミットSHA>` を実行します。
+
+### 公開 URL
+
+`https://xxxx.cloudfront.net` の形の URL で公開しています。URL は次のコマンドで確認できます
+（先に「手元からの操作」の `terraform init` を実行します）。
+
+```sh
+AWS_PROFILE=rails-x-terraform terraform -chdir=terraform output -raw public_url
+```
+
+- CloudFront がキャッシュするのは `/assets/*` だけです。ログイン中のユーザーごとに内容が変わるため、ページはキャッシュしません。
+- 利用者と CloudFront の間は HTTPS、CloudFront と EC2 の間は VPC 内の HTTP です。
+- 公開を止めるときは、`terraform/cloudfront.tf` のディストリビューションの `enabled` を `false` にして適用します。
+- `config/deploy.yml` の `proxy.run` の変更は、通常のデプロイでは反映されません。「手元からの操作」の接続先を設定し、`bin/kamal proxy reboot` を実行します（数秒ほど停止します）。
 
 ### 手元からの操作
 
