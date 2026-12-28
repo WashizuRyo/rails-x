@@ -150,6 +150,13 @@ RSpec.describe "ポスト", type: :request do
         expect(page.at_css("a[href='#{root_path}']")&.text).to eq("キャンセル")
       end
 
+      it "javascript:で始まるURLを戻り先に指定しても、キャンセルのリンク先はホームになる" do
+        get edit_post_path(own_post, return_to: "javascript://#{host}/%0Aalert(1)")
+
+        page = Nokogiri::HTML5(response.body)
+        expect(page.at_css("a[href='#{root_path}']")&.text).to eq("キャンセル")
+      end
+
       it "他人のポストの編集画面には404を返す" do
         other_post = other_user.posts.create!(body: "別ユーザーの投稿")
 

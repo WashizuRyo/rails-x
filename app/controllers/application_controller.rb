@@ -10,6 +10,8 @@ class ApplicationController < ActionController::Base
   private
 
   def return_path
-    url_from(params[:return_to]) || root_path
+    path = url_from(params[:return_to])
+    # url_from accepts any scheme on the same host, including javascript:.
+    path&.start_with?("/") ? path : root_path
   end
 end
