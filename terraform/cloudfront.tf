@@ -90,9 +90,11 @@ resource "aws_cloudfront_distribution" "rails" {
     compress               = true
   }
 
+  # Sign-up is open to anyone, so limit exposure to Japan for now.
   restrictions {
     geo_restriction {
-      restriction_type = "none"
+      restriction_type = "whitelist"
+      locations        = ["JP"]
     }
   }
 

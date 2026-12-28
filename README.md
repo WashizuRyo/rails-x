@@ -118,6 +118,7 @@ AWS_PROFILE=rails-x-terraform terraform -chdir=terraform output -raw public_url
 
 - CloudFront がキャッシュするのは `/assets/*` だけです。ログイン中のユーザーごとに内容が変わるため、ページはキャッシュしません。
 - 利用者と CloudFront の間は HTTPS、CloudFront と EC2 の間は VPC 内の HTTP です。
+- アクセスできるのは日本からだけです。`terraform/cloudfront.tf` の `geo_restriction` で変更できます。
 - 公開を止めるときは、`terraform/cloudfront.tf` のディストリビューションの `enabled` を `false` にして適用します。
 - `config/deploy.yml` の `proxy.run` の変更は、通常のデプロイでは反映されません。「手元からの操作」の接続先を設定し、`bin/kamal proxy reboot` を実行します（数秒ほど停止します）。
 
