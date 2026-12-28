@@ -11,7 +11,7 @@ class ApplicationController < ActionController::Base
 
   def return_path
     path = url_from(params[:return_to])
-    # url_from accepts any scheme on the same host, including javascript:.
-    path&.start_with?("/") ? path : root_path
+    # url_from checks only the host, so it accepts javascript: and other ports.
+    path&.match?(%r{\A/(?!/)}) ? path : root_path
   end
 end
