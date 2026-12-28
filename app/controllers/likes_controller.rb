@@ -19,12 +19,4 @@ class LikesController < ApplicationController
   def set_post
     @post = Post.find(params[:post_id])
   end
-
-  def return_path
-    return user_path(@post.user_id) if params[:from] == "profile"
-
-    tab = "following" if params[:tab] == "following"
-    page = params[:page] if params[:page].is_a?(String)
-    root_path(tab: tab, page: page)
-  end
 end

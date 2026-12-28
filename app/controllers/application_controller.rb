@@ -4,4 +4,12 @@ class ApplicationController < ActionController::Base
 
   # Changes to the importmap will invalidate the etag for HTML responses
   stale_when_importmap_changes
+
+  helper_method :return_path
+
+  private
+
+  def return_path
+    url_from(params[:return_to]) || root_path
+  end
 end
