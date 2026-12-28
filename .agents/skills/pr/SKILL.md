@@ -39,7 +39,7 @@ Report the PR URL, verification results, and any blockers. Leave merging and aut
 
 When the review limit is reached, `gh pr checks` lists CodeRabbit as `skipping` and still exits with status 0. Do not treat this as a finished review.
 
-1. Confirm the cause. The title is `Review rate limited`:
+1. Confirm the cause. Continue only if the title is `Review rate limited`. For any other title, such as `Review paused`, follow the instructions in CodeRabbit's summary comment instead:
 
    ```sh
    gh api repos/{owner}/{repo}/commits/<head SHA>/check-runs \
@@ -48,6 +48,6 @@ When the review limit is reached, `gh pr checks` lists CodeRabbit as `skipping` 
 
 2. Find `Next included review available in N minutes` in CodeRabbit's summary comment on the PR. Count from the comment's `updated_at`, because CodeRabbit edits the same comment.
 3. After that time, comment `@coderabbitai review` once. Requests made earlier are also rejected.
-4. Wait for the review of the latest commit as above. If it is rate limited again, repeat from step 2.
+4. Wait until CodeRabbit's check or summary comment is updated after your request. Until then, they still show the old result, so do not request again. If the new result is also rate limited, repeat from step 2.
 
 Reviews are limited per hour across PRs, and each push can use one. Fix all current findings before pushing. Do not enable usage-based reviews, because they are billed.
