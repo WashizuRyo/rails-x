@@ -42,13 +42,6 @@ resource "aws_cloudfront_distribution" "rails" {
     vpc_origin_config {
       vpc_origin_id = aws_cloudfront_vpc_origin.rails.id
     }
-
-    # Viewers always use HTTPS, but CloudFront connects to Rails over HTTP. Rails needs
-    # the original scheme to accept form submissions and to build redirect URLs.
-    custom_header {
-      name  = "X-Forwarded-Proto"
-      value = "https"
-    }
   }
 
   # Pages depend on the signed-in user, so they must never be cached.
