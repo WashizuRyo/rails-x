@@ -8,16 +8,16 @@
     </p>
     <%= button_to "ログアウト", destroy_user_session_path, method: :delete %>
 
-    <% navigation = { tab: @tab, page: @timeline.current_page }.compact %>
+    <% navigation = { tab: @timeline.tab, page: @timeline.current_page }.compact %>
     <%= form_with model: @post, url: posts_path(**navigation) do |form| %>
       <%= render "posts/body_field", form: form %>
       <%= form.submit "ポストする" %>
     <% end %>
 
     <nav class="timeline-tabs" aria-label="タイムライン">
-      <%= link_to "すべて", root_path, aria: { current: ("page" unless @tab) } %>
+      <%= link_to "すべて", root_path, aria: { current: ("page" unless @timeline.tab) } %>
       <%= link_to "フォロー中", root_path(tab: "following"),
-            aria: { current: ("page" if @tab) } %>
+            aria: { current: ("page" if @timeline.tab) } %>
     </nav>
 
     <% if @timeline.posts.present? %>
@@ -30,7 +30,7 @@
     <% end %>
 
     <% if @timeline.last_page > 1 %>
-      <%= render "home/pagination", timeline: @timeline, tab: @tab %>
+      <%= render "home/pagination", timeline: @timeline %>
     <% end %>
   <% else %>
     <p>X クローンへようこそ。</p>
