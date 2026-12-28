@@ -3,15 +3,12 @@ class PostsController < ApplicationController
   before_action :set_post_navigation, only: [ :edit, :update, :destroy ]
 
   def create
-    @tab = home_tab
     @post = current_user.posts.build(post_params)
 
     if @post.save
-      redirect_to root_path(tab: @tab), notice: "ポストしました。", status: :see_other
+      redirect_to root_path(tab: home_tab), notice: "ポストしました。", status: :see_other
     else
-      posts = Post.newest_first
-      posts = posts.for_following(current_user) if @tab
-      @timeline = HomeTimeline.new(posts: posts, page: params[:page])
+      @timeline = HomeTimeline.new(viewer: current_user, tab: params[:tab], page: params[:page])
       render "home/index", status: :unprocessable_content
     end
   end
@@ -49,7 +46,7 @@ class PostsController < ApplicationController
   end
 
   def home_tab
-    "following" if params[:tab] == "following"
+    HomeTimeline.normalize_tab(params[:tab])
   end
 
   def post_params
