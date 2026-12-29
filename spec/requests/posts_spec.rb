@@ -170,6 +170,23 @@ RSpec.describe "ポスト", type: :request do
 
         expect(response).to have_http_status(:not_found)
       end
+
+      it "プロフィールから開いた編集をキャンセルすると元のページに戻り、変更前の本文を表示する" do
+        get user_path(user)
+
+        edit_link = Nokogiri::HTML5(response.body).css("article a").find { |link| link.text == "編集" }
+        expect(edit_link).to be_present
+        edit_post_path = edit_link["href"]
+        get edit_post_path
+
+        edit_page = Nokogiri::HTML5(response.body)
+        cancel_link = edit_page.css("a").find { |link| link.text == "キャンセル" }
+        user_path = cancel_link["href"]
+        expect(user_path).to eq(user_path(user))
+        get user_path
+
+        expect(Nokogiri::HTML5(response.body).at_css(".post-body").text).to eq("元の本文")
+      end
     end
   end
 
@@ -278,6 +295,31 @@ RSpec.describe "ポスト", type: :request do
 
         expect(response).to have_http_status(:not_found)
       end
+
+      it "プロフィールからの編集時に入力エラーが出ても、修正して保存すると元のページに戻る" do
+        get user_path(user)
+
+        edit_link = Nokogiri::HTML5(response.body).css("article a").find { |link| link.text == "編集" }
+        expect(edit_link).to be_present
+        edit_post_path = edit_link["href"]
+        get edit_post_path
+
+        form = Nokogiri::HTML5(response.body).at_css("main form")
+        post_path = form["action"]
+        post post_path, params: { _method: "patch", post: { body: "" } }
+
+        expect(response).to have_http_status(422)
+        error_page = Nokogiri::HTML5(response.body)
+        expect(error_page.at_css("#post-body-errors").text).to include("本文を入力してください")
+        expect(error_page.at_css("main a[href='#{user_path(user)}']").text).to eq("キャンセル")
+        post_path = error_page.at_css("main form")["action"]
+        post post_path, params: { _method: "patch", post: { body: "変更後の本文" } }
+
+        expect(response).to have_http_status(:see_other)
+        expect(response).to redirect_to(user_path(user))
+        follow_redirect!
+        expect(Nokogiri::HTML5(response.body).at_css(".post-body").text).to eq("変更後の本文")
+      end
     end
   end
 
@@ -355,6 +397,26 @@ RSpec.describe "ポスト", type: :request do
 
         expect(response).to have_http_status(:not_found)
         expect(Post).to exist(remaining_post.id)
+      end
+
+      it "プロフィールから最後のポストを削除すると、同じページに0件のメッセージを表示する" do
+        get user_path(user)
+
+        other_user.posts.create!(body: "他のユーザーのポスト")
+        form = Nokogiri::HTML5(response.body).at_css("article .post-actions form")
+        expect(form).to be_present
+        expect(form["data-turbo-confirm"]).to eq("このポストを削除しますか？")
+        expect(form.at_css("button").text).to eq("削除")
+
+        post_path = form["action"]
+        post post_path, params: { _method: form.at_css("input[name='_method']")["value"] }
+
+        expect(response).to have_http_status(:see_other)
+        expect(response).to redirect_to(user_path(user))
+        follow_redirect!
+        updated_page = Nokogiri::HTML5(response.body)
+        expect(updated_page.text).to include("まだ投稿がありません")
+        expect(updated_page.css(".post-body")).to be_empty
       end
     end
   end

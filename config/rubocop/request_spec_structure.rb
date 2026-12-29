@@ -20,6 +20,9 @@ module RuboCop
       #     describe "/users/:id" do  # The heading must include the HTTP method.
       #       it "shows the profile"
       #     end
+      #     describe "GET /users?page=2" do  # Describe the query in a context or an it.
+      #       it "shows the second page"
+      #     end
       #   end
       class RequestSpecStructure < Base
         RESTRICT_ON_SEND = %i[
@@ -28,8 +31,8 @@ module RuboCop
         ].freeze
 
         BLOCK_TYPES = %i[block numblock itblock].freeze
-        ENDPOINT_HEADING = %r{\A(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS) /(?!/)[^[:space:]#]*\z}
-        HEADING_MESSAGE = 'Use a fixed string in the form "HTTP_METHOD /path" for the endpoint describe.'
+        ENDPOINT_HEADING = %r{\A(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS) /(?!/)[^[:space:]#?]*\z}
+        HEADING_MESSAGE = 'Use a fixed string in the form "HTTP_METHOD /path" without a query for the endpoint describe.'
         PLACEMENT_MESSAGES = {
           root: "Place RSpec.describe at the top level of the request spec.",
           describe: "Place the endpoint describe directly under RSpec.describe.",
