@@ -67,6 +67,28 @@ RSpec.describe "ユーザのフォロー", type: :request do
         post user_follow_path(User.maximum(:id) + 1)
         expect(response).to have_http_status(:not_found)
       end
+
+      it "フォロー解除後に再フォローすると、相手がフォロー中の一覧の先頭に移る" do
+        another_user = User.create!(email: "another@example.com", password: "password123")
+        Follow.create!(follower: user, followed: other_user, created_at: 2.days.ago)
+        Follow.create!(follower: user, followed: another_user, created_at: 1.day.ago)
+
+        get following_user_path(user)
+        expect(response).to have_http_status(:ok)
+        page = Nokogiri::HTML5(response.body)
+        expect(page.css("main li a").map { |link| link["href"] }).to eq([ user_path(another_user), user_path(other_user) ])
+
+        delete user_follow_path(other_user)
+        expect(response).to have_http_status(:see_other)
+
+        post user_follow_path(other_user)
+        expect(response).to have_http_status(:see_other)
+
+        get following_user_path(user)
+        expect(response).to have_http_status(:ok)
+        page = Nokogiri::HTML5(response.body)
+        expect(page.css("main li a").map { |link| link["href"] }).to eq([ user_path(other_user), user_path(another_user) ])
+      end
     end
   end
 
@@ -104,28 +126,6 @@ RSpec.describe "ユーザのフォロー", type: :request do
         page = Nokogiri::HTML5(response.body)
         links = page.css("main li a")
         expect(links.map { |link| link["href"] }).to eq([ user_path(second_account), user_path(first_account), user_path(older_account) ])
-      end
-
-      it "フォロー解除後に再フォローすると、相手がフォロー中の一覧の先頭に移る" do
-        another_user = User.create!(email: "another@example.com", password: "password123")
-        Follow.create!(follower: user, followed: other_user, created_at: 2.days.ago)
-        Follow.create!(follower: user, followed: another_user, created_at: 1.day.ago)
-
-        get following_user_path(user)
-        expect(response).to have_http_status(:ok)
-        page = Nokogiri::HTML5(response.body)
-        expect(page.css("main li a").map { |link| link["href"] }).to eq([ user_path(another_user), user_path(other_user) ])
-
-        delete user_follow_path(other_user)
-        expect(response).to have_http_status(:see_other)
-
-        post user_follow_path(other_user)
-        expect(response).to have_http_status(:see_other)
-
-        get following_user_path(user)
-        expect(response).to have_http_status(:ok)
-        page = Nokogiri::HTML5(response.body)
-        expect(page.css("main li a").map { |link| link["href"] }).to eq([ user_path(other_user), user_path(another_user) ])
       end
     end
   end
@@ -229,6 +229,10 @@ RSpec.describe "ユーザのフォロー", type: :request do
         expect(followers_link&.text).to eq("フォロワー 0人")
       end
     end
+  end
+
+  describe "DELETE /users" do
+    before { sign_in_as(user) }
 
     it "フォローしていたユーザーが退会すると、フォローから消える" do
       Follow.create!(follower: user, followed: other_user)
