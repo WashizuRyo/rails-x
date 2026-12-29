@@ -109,8 +109,8 @@ EC2 を作り直すと、DB のデータはすべて消えます。ID と SSH �
 
 ### 公開 URL
 
-`https://xxxx.cloudfront.net` の形の URL で公開しています。URL は次のコマンドで確認できます
-（先に「手元からの操作」の `terraform init` を実行します）。
+`https://xxxx.cloudfront.net` の形の URL で公開しています。GitHub Actions のログは誰でも読めるため、
+URL はログに表示しません。次のコマンドで確認します（先に「手元からの操作」の `terraform init` を実行します）。
 
 ```sh
 AWS_PROFILE=rails-x-terraform terraform -chdir=terraform output -raw public_url
