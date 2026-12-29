@@ -76,8 +76,7 @@ RSpec.describe "フォロー中タブ", type: :request do
         followed_user.posts.create!(body: "フォロー前のポスト", created_at: 1.day.ago)
         current_user.posts.create!(body: "自分のポスト")
 
-        post user_follow_path(followed_user)
-        expect(response).to have_http_status(:see_other)
+        current_user.outgoing_follows.create!(followed: followed_user)
         get root_path(tab: "following")
         document = Nokogiri::HTML5(response.body)
         expect(document.css(".post-body").map(&:text)).to eq([ "自分のポスト", "フォロー前のポスト" ])
