@@ -78,6 +78,8 @@ resource "aws_cloudfront_distribution" "rails" {
   }
 }
 
+# The repository is public, so keep the URL out of the GitHub Actions logs.
 output "public_url" {
-  value = "https://${aws_cloudfront_distribution.rails.domain_name}"
+  value     = "https://${aws_cloudfront_distribution.rails.domain_name}"
+  sensitive = true
 }
