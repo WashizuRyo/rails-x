@@ -20,6 +20,8 @@ jobs:
     concurrency:
       group: production-deploy
       queue: max
+    # workflow_run can only read caches by default. The conditions above admit only pushes to main.
+    cache-mode: write
     permissions:
       contents: read
       id-token: write
