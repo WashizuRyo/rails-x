@@ -9,87 +9,6 @@ RSpec.describe "ポストのリポスト", type: :request do
     post user_session_path, params: { user: { email: account.email, password: "password123" } }
   end
 
-  def repost_form(target)
-    Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{target.id}/repost']")
-  end
-
-  def expect_repost_button(target, count:, pressed:)
-    button = repost_form(target).at_css("button")
-    expect(button.text.strip).to eq(count.to_s)
-    expect(button["aria-pressed"]).to eq(pressed.to_s)
-  end
-
-  def submit_repost_form(target)
-    form = repost_form(target)
-    method_input = form.at_css("input[name='_method']")
-    post_repost_path = form["action"]
-    post post_repost_path, params: method_input ? { _method: method_input["value"] } : {}
-  end
-
-  describe "GET /" do
-    before { sign_in_as(user) }
-
-    it "他のユーザーのポストをリポストすると、件数が1件増える" do
-      get root_path
-      expect_repost_button(other_user_post, count: 0, pressed: false)
-
-      submit_repost_form(other_user_post)
-
-      expect(response).to have_http_status(:see_other)
-      follow_redirect!
-      expect_repost_button(other_user_post, count: 1, pressed: true)
-    end
-
-    it "リポストを取り消すと、件数が1件減る" do
-      Repost.create!(post: other_user_post, user: user)
-      get root_path
-      expect_repost_button(other_user_post, count: 1, pressed: true)
-
-      submit_repost_form(other_user_post)
-
-      expect(response).to have_http_status(:see_other)
-      follow_redirect!
-      expect_repost_button(other_user_post, count: 0, pressed: false)
-    end
-
-    it "自分のポストもリポストできる" do
-      user_post = user.posts.create!(body: "自分のポスト")
-      get root_path
-
-      submit_repost_form(user_post)
-
-      follow_redirect!
-      expect_repost_button(user_post, count: 1, pressed: true)
-    end
-
-    it "フォロー中タブの2ページ目から操作すると、同じタブとページに戻る" do
-      user.outgoing_follows.create!(followed: other_user)
-      35.times { user.posts.create!(body: "新しいポスト") }
-
-      get root_path(page: 2, tab: "following")
-      submit_repost_form(other_user_post)
-      expect(response).to redirect_to("/?page=2&tab=following")
-
-      follow_redirect!
-      submit_repost_form(other_user_post)
-      expect(response).to redirect_to("/?page=2&tab=following")
-    end
-  end
-
-  describe "GET /users/:id" do
-    before { sign_in_as(user) }
-
-    it "プロフィールから操作すると、同じプロフィールに戻る" do
-      get user_path(other_user)
-      submit_repost_form(other_user_post)
-      expect(response).to redirect_to("/users/#{other_user.id}")
-
-      follow_redirect!
-      submit_repost_form(other_user_post)
-      expect(response).to redirect_to("/users/#{other_user.id}")
-    end
-  end
-
   describe "POST /posts/:post_id/repost" do
     context "未ログインの場合" do
       it "リポストできず、ログイン画面へ移動する" do
@@ -98,12 +17,64 @@ RSpec.describe "ポストのリポスト", type: :request do
 
         sign_in_as(user)
         get root_path
-        expect_repost_button(other_user_post, count: 0, pressed: false)
+        form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{other_user_post.id}/repost']")
+        expect(form.at_css("button")["aria-pressed"]).to eq("false")
+        expect(form.at_css("button").text.strip).to eq("0")
       end
     end
 
     context "ログイン済みの場合" do
       before { sign_in_as(user) }
+
+      it "他のユーザーのポストをリポストすると、件数が1件増える" do
+        get root_path
+        form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{other_user_post.id}/repost']")
+        expect(form.at_css("button")["aria-pressed"]).to eq("false")
+        expect(form.at_css("button").text.strip).to eq("0")
+
+        post_repost_path = form["action"]
+        post post_repost_path
+
+        expect(response).to have_http_status(:see_other)
+        follow_redirect!
+        form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{other_user_post.id}/repost']")
+        expect(form.at_css("button")["aria-pressed"]).to eq("true")
+        expect(form.at_css("button").text.strip).to eq("1")
+      end
+
+      it "自分のポストもリポストできる" do
+        user_post = user.posts.create!(body: "自分のポスト")
+        get root_path
+
+        form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{user_post.id}/repost']")
+        post_repost_path = form["action"]
+        post post_repost_path
+
+        follow_redirect!
+        form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{user_post.id}/repost']")
+        expect(form.at_css("button")["aria-pressed"]).to eq("true")
+        expect(form.at_css("button").text.strip).to eq("1")
+      end
+
+      it "フォロー中タブの2ページ目からリポストすると、同じタブとページに戻る" do
+        user.outgoing_follows.create!(followed: other_user)
+        35.times { user.posts.create!(body: "新しいポスト") }
+        get root_path(page: 2, tab: "following")
+        form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{other_user_post.id}/repost']")
+        post_repost_path = form["action"]
+        post post_repost_path
+
+        expect(response).to redirect_to("/?page=2&tab=following")
+      end
+
+      it "プロフィールからリポストすると、同じプロフィールに戻る" do
+        get user_path(other_user)
+        form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{other_user_post.id}/repost']")
+        post_repost_path = form["action"]
+        post post_repost_path
+
+        expect(response).to redirect_to("/users/#{other_user.id}")
+      end
 
       it "同じポストに2回リポストを送っても、件数は1件のままになる" do
         2.times do
@@ -112,7 +83,9 @@ RSpec.describe "ポストのリポスト", type: :request do
         end
 
         follow_redirect!
-        expect_repost_button(other_user_post, count: 1, pressed: true)
+        form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{other_user_post.id}/repost']")
+        expect(form.at_css("button")["aria-pressed"]).to eq("true")
+        expect(form.at_css("button").text.strip).to eq("1")
       end
 
       it "存在しないポストには404を返す" do
@@ -133,12 +106,53 @@ RSpec.describe "ポストのリポスト", type: :request do
 
         sign_in_as(user)
         get root_path
-        expect_repost_button(other_user_post, count: 1, pressed: true)
+        form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{other_user_post.id}/repost']")
+        expect(form.at_css("button")["aria-pressed"]).to eq("true")
+        expect(form.at_css("button").text.strip).to eq("1")
       end
     end
 
     context "ログイン済みの場合" do
       before { sign_in_as(user) }
+
+      it "リポストを取り消すと、件数が1件減る" do
+        Repost.create!(post: other_user_post, user: user)
+        get root_path
+        form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{other_user_post.id}/repost']")
+        expect(form.at_css("button")["aria-pressed"]).to eq("true")
+        expect(form.at_css("button").text.strip).to eq("1")
+
+        post_repost_path = form["action"]
+        post post_repost_path, params: { _method: form.at_css("input[name='_method']")["value"] }
+
+        expect(response).to have_http_status(:see_other)
+        follow_redirect!
+        form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{other_user_post.id}/repost']")
+        expect(form.at_css("button")["aria-pressed"]).to eq("false")
+        expect(form.at_css("button").text.strip).to eq("0")
+      end
+
+      it "フォロー中タブの2ページ目から取り消すと、同じタブとページに戻る" do
+        user.outgoing_follows.create!(followed: other_user)
+        35.times { user.posts.create!(body: "新しいポスト") }
+        Repost.create!(post: other_user_post, user: user)
+        get root_path(page: 2, tab: "following")
+        form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{other_user_post.id}/repost']")
+        post_repost_path = form["action"]
+        post post_repost_path, params: { _method: form.at_css("input[name='_method']")["value"] }
+
+        expect(response).to redirect_to("/?page=2&tab=following")
+      end
+
+      it "プロフィールから取り消すと、同じプロフィールに戻る" do
+        Repost.create!(post: other_user_post, user: user)
+        get user_path(other_user)
+        form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{other_user_post.id}/repost']")
+        post_repost_path = form["action"]
+        post post_repost_path, params: { _method: form.at_css("input[name='_method']")["value"] }
+
+        expect(response).to redirect_to("/users/#{other_user.id}")
+      end
 
       it "リポストしていないポストの取り消しを送っても、他のユーザーのリポストは残る" do
         Repost.create!(post: other_user_post, user: other_user)
@@ -147,7 +161,9 @@ RSpec.describe "ポストのリポスト", type: :request do
 
         expect(response).to have_http_status(:see_other)
         follow_redirect!
-        expect_repost_button(other_user_post, count: 1, pressed: false)
+        form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{other_user_post.id}/repost']")
+        expect(form.at_css("button")["aria-pressed"]).to eq("false")
+        expect(form.at_css("button").text.strip).to eq("1")
       end
 
       it "存在しないポストには404を返す" do

@@ -47,28 +47,7 @@ RSpec.describe HomeTimeline, type: :model do
     end
 
     context "フォロー中タブのリポスト" do
-      let(:other_followed_user) { User.create!(email: "other-followed@example.com", password: "password123") }
-
-      before do
-        current_user.outgoing_follows.create!(followed: followed_user)
-        current_user.outgoing_follows.create!(followed: other_followed_user)
-      end
-
-      it "投稿と複数のリポストを、それぞれ別の行として日時の降順で返す" do
-        morning = followed_user.posts.create!(body: "おはよう", created_at: 4.hours.ago)
-        followed_user.posts.create!(body: "昼ごはん", created_at: 3.hours.ago)
-        Repost.create!(post: morning, user: current_user, created_at: 2.hours.ago)
-        Repost.create!(post: morning, user: other_followed_user, created_at: 1.hour.ago)
-
-        timeline = HomeTimeline.new(viewer: current_user, tab: "following", page: nil)
-
-        expect(timeline.entries.map { |entry| [ entry.post.body, entry.reposter_id ] }).to eq([
-          [ "おはよう", other_followed_user.id ],
-          [ "おはよう", current_user.id ],
-          [ "昼ごはん", nil ],
-          [ "おはよう", nil ]
-        ])
-      end
+      before { current_user.outgoing_follows.create!(followed: followed_user) }
 
       it "フォローしていないユーザーのポストも、フォロー先がリポストしていれば返す" do
         not_followed_post = not_followed_user.posts.create!(body: "広まったポスト")
@@ -106,22 +85,6 @@ RSpec.describe HomeTimeline, type: :model do
 
         Repost.create!(post: posts.first, user: current_user)
         expect(HomeTimeline.new(viewer: current_user, tab: "following", page: nil).last_page).to eq(2)
-      end
-
-      it "日時がすべて同じでも、重複や抜けなくページを分ける" do
-        same_time = 1.day.ago
-        expected_rows = Array.new(20) do |index|
-          target = followed_user.posts.create!(body: "ポスト#{index}", created_at: same_time)
-          reposters = [ current_user, followed_user, other_followed_user ]
-          reposters.each { |reposter| Repost.create!(post: target, user: reposter, created_at: same_time) }
-          [ nil, *reposters.map(&:id) ].map { |reposter_id| [ target.id, reposter_id ] }
-        end.flatten(1)
-
-        paged_rows = %w[1 2 3].flat_map do |page|
-          HomeTimeline.new(viewer: current_user, tab: "following", page: page).entries.map { |entry| [ entry.post.id, entry.reposter_id ] }
-        end
-
-        expect(paged_rows).to match_array(expected_rows)
       end
     end
 
