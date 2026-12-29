@@ -51,6 +51,42 @@ RSpec.describe "フォロー中タブ", type: :request do
         expect(document.css(".post-body").map(&:text)).to eq([ "最新のポスト", "自分のポスト", "フォロー先のポスト", "古いポスト" ])
       end
 
+      it "リポストの行にだけ、リポストしたユーザーとプロフィールへのリンクを表示する" do
+        current_user.outgoing_follows.create!(followed: followed_user)
+        reposted_post = other_user.posts.create!(body: "リポストされたポスト")
+        followed_user.posts.create!(body: "フォロー先のポスト", created_at: 3.hours.ago)
+        Repost.create!(post: reposted_post, user: followed_user, created_at: 2.hours.ago)
+        Repost.create!(post: reposted_post, user: current_user, created_at: 1.hour.ago)
+
+        get root_path(tab: "following")
+
+        articles = Nokogiri::HTML5(response.body).css("article")
+        expect(articles.map { |article| article.at_css(".post-body").text }).to eq([
+          "リポストされたポスト", "リポストされたポスト", "フォロー先のポスト"
+        ])
+        expect(articles.map { |article| article.at_css(".repost-label")&.text&.strip }).to eq([
+          "リポスト済み", "ユーザ ##{followed_user.id} がリポスト", nil
+        ])
+        expect(articles.map { |article| article.at_css("a.repost-label")&.[]("href") }).to eq([
+          "/users/#{current_user.id}", "/users/#{followed_user.id}", nil
+        ])
+      end
+
+      it "自分のリポストを取り消すと、その行だけを表示しなくなる" do
+        current_user.outgoing_follows.create!(followed: followed_user)
+        reposted_post = followed_user.posts.create!(body: "リポストされたポスト", created_at: 3.hours.ago)
+        Repost.create!(post: reposted_post, user: followed_user, created_at: 2.hours.ago)
+        Repost.create!(post: reposted_post, user: current_user, created_at: 1.hour.ago)
+
+        delete post_repost_path(reposted_post)
+        get root_path(tab: "following")
+
+        articles = Nokogiri::HTML5(response.body).css("article")
+        expect(articles.map { |article| article.at_css(".repost-label")&.text&.strip }).to eq([
+          "ユーザ ##{followed_user.id} がリポスト", nil
+        ])
+      end
+
       it "フォローする前に投稿されたポストも表示する" do
         followed_user.posts.create!(body: "フォロー前のポスト", created_at: 1.day.ago)
         current_user.posts.create!(body: "自分のポスト")
@@ -81,7 +117,7 @@ RSpec.describe "フォロー中タブ", type: :request do
 
         document = Nokogiri::HTML5(response.body)
         expect(document.css(".post-body")).to be_empty
-        expect(document.text).to include("表示できるツイートはありません")
+        expect(document.text).to include("表示できるポストはありません")
         expect(document.at_css("form[action='#{posts_path(tab: 'following', page: 1)}'] textarea")).to be_present
         pagination = document.at_css("nav[aria-label='ポスト一覧のページネーション']")
         expect(pagination).to be_nil

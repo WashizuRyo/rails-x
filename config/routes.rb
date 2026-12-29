@@ -10,6 +10,7 @@ Rails.application.routes.draw do
   end
   resources :posts, only: [ :create, :edit, :update, :destroy ] do
     resource :like, only: [ :create, :destroy ]
+    resource :repost, only: [ :create, :destroy ]
   end
   # Define your application routes per the DSL in https://guides.rubyonrails.org/routing.html
 

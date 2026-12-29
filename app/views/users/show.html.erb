@@ -17,10 +17,10 @@
     </div>
   </div>
 
-  <% if @posts.present? %>
+  <% if @entries.present? %>
     <section>
       <h2 class="visually-hidden">ポスト一覧</h2>
-      <%= render @posts, return_to: user_path(@user), like_summaries: Like.summaries_for(@posts, user: current_user) %>
+      <%= render "posts/entries", entries: @entries, return_to: user_path(@user) %>
     </section>
   <% else %>
     <p class="p-5 mb-0 text-center text-body-secondary">まだ投稿がありません</p>

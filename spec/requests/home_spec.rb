@@ -88,7 +88,7 @@ RSpec.describe "/", type: :request do
         get root_path
 
         expect(page.at_css(".timeline-tabs [aria-current='page']")&.text).to eq("すべて")
-        expect(page.text).to include("表示できるツイートはありません")
+        expect(page.text).to include("表示できるポストはありません")
         expect(page.at_css("form[action='#{posts_path(page: 1)}'] textarea")).to be_present
       end
 

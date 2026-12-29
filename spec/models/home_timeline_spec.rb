@@ -28,21 +28,63 @@ RSpec.describe HomeTimeline, type: :model do
         timeline = HomeTimeline.new(viewer: current_user, tab: nil, page: nil)
 
         expect(timeline.tab).to be_nil
-        expect(timeline.posts).to eq([ not_followed_user_post, current_user_post, followed_user_post, old_followed_user_post ])
+        expect(timeline.entries.map(&:post)).to eq([ not_followed_user_post, current_user_post, followed_user_post, old_followed_user_post ])
       end
 
       it "フォロー中タブでは自分とフォロー先のポストだけを日時とIDの降順で返す" do
         timeline = HomeTimeline.new(viewer: current_user, tab: "following", page: nil)
 
         expect(timeline.tab).to eq("following")
-        expect(timeline.posts).to eq([ current_user_post, followed_user_post, old_followed_user_post ])
+        expect(timeline.entries.map(&:post)).to eq([ current_user_post, followed_user_post, old_followed_user_post ])
       end
 
       it "不正なタブの指定では全ユーザーのポストを返す" do
         timeline = HomeTimeline.new(viewer: current_user, tab: "unknown", page: nil)
 
         expect(timeline.tab).to be_nil
-        expect(timeline.posts).to eq([ not_followed_user_post, current_user_post, followed_user_post, old_followed_user_post ])
+        expect(timeline.entries.map(&:post)).to eq([ not_followed_user_post, current_user_post, followed_user_post, old_followed_user_post ])
+      end
+    end
+
+    context "フォロー中タブのリポスト" do
+      before { current_user.outgoing_follows.create!(followed: followed_user) }
+
+      it "フォローしていないユーザーのポストも、フォロー先がリポストしていれば返す" do
+        not_followed_post = not_followed_user.posts.create!(body: "広まったポスト")
+        Repost.create!(post: not_followed_post, user: followed_user)
+
+        timeline = HomeTimeline.new(viewer: current_user, tab: "following", page: nil)
+
+        expect(timeline.entries.map { |entry| [ entry.post.body, entry.reposter_id ] }).to eq([ [ "広まったポスト", followed_user.id ] ])
+      end
+
+      it "自分のリポストを含め、フォローしていないユーザーのリポストは含めない" do
+        followed_post = followed_user.posts.create!(body: "フォロー先のポスト", created_at: 1.day.ago)
+        not_followed_post = not_followed_user.posts.create!(body: "対象外のポスト")
+        Repost.create!(post: followed_post, user: not_followed_user)
+        Repost.create!(post: not_followed_post, user: current_user)
+
+        timeline = HomeTimeline.new(viewer: current_user, tab: "following", page: nil)
+
+        expect(timeline.entries.map { |entry| [ entry.post.body, entry.reposter_id ] }).to eq([ [ "対象外のポスト", current_user.id ], [ "フォロー先のポスト", nil ] ])
+      end
+
+      it "タブの指定がなければリポストの行を含めない" do
+        followed_post = followed_user.posts.create!(body: "フォロー先のポスト")
+        Repost.create!(post: followed_post, user: followed_user)
+
+        timeline = HomeTimeline.new(viewer: current_user, tab: nil, page: nil)
+
+        expect(timeline.entries.map { |entry| [ entry.post.body, entry.reposter_id ] }).to eq([ [ "フォロー先のポスト", nil ] ])
+      end
+
+      it "投稿とリポストの合計が35件なら1ページ、36件なら2ページに分ける" do
+        posts = Array.new(34) { |index| followed_user.posts.create!(body: "ポスト#{index}") }
+        Repost.create!(post: posts.first, user: followed_user)
+        expect(HomeTimeline.new(viewer: current_user, tab: "following", page: nil).last_page).to eq(1)
+
+        Repost.create!(post: posts.first, user: current_user)
+        expect(HomeTimeline.new(viewer: current_user, tab: "following", page: nil).last_page).to eq(2)
       end
     end
 
@@ -54,15 +96,15 @@ RSpec.describe HomeTimeline, type: :model do
         timeline = HomeTimeline.new(viewer: current_user, tab: nil, page: nil)
 
         expect(timeline.last_page).to eq(1)
-        expect(timeline.posts).to eq(posts.reverse)
+        expect(timeline.entries.map(&:post)).to eq(posts.reverse)
       end
 
       it "36件なら重複や抜けなく2ページに分ける" do
         newest_post = current_user.posts.create!(body: "36件目のポスト", created_at: same_time)
 
         expect(HomeTimeline.new(viewer: current_user, tab: nil, page: nil).last_page).to eq(2)
-        expect(HomeTimeline.new(viewer: current_user, tab: nil, page: "1").posts).to eq([ newest_post, *posts.drop(1).reverse ])
-        expect(HomeTimeline.new(viewer: current_user, tab: nil, page: "2").posts).to eq([ posts.first ])
+        expect(HomeTimeline.new(viewer: current_user, tab: nil, page: "1").entries.map(&:post)).to eq([ newest_post, *posts.drop(1).reverse ])
+        expect(HomeTimeline.new(viewer: current_user, tab: nil, page: "2").entries.map(&:post)).to eq([ posts.first ])
       end
 
       it "フォロー中タブのページ数に対象外のポストを含めない" do

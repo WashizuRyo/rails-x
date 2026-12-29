@@ -3,7 +3,6 @@ class Post < ApplicationRecord
 
   belongs_to :user
 
-  scope :newest_first, -> { order(created_at: :desc, id: :desc) }
   scope :for_following, ->(user) {
     followed_ids = user.outgoing_follows.select(:followed_id)
     where(user_id: followed_ids).or(where(user_id: user.id))

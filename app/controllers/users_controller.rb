@@ -3,7 +3,7 @@ class UsersController < ApplicationController
   before_action :set_user
 
   def show
-    @posts = @user.posts.newest_first
+    @entries = TimelineFeed.new(posts: @user.posts, reposts: @user.reposts).entries
     @following = current_user != @user && current_user.outgoing_follows.exists?(followed: @user)
   end
 

@@ -20,13 +20,13 @@
             aria: { current: ("page" if @timeline.tab) } %>
     </nav>
 
-    <% if @timeline.posts.present? %>
+    <% if @timeline.entries.present? %>
       <section>
         <h2 class="visually-hidden">ポスト一覧</h2>
-        <%= render @timeline.posts, return_to: root_path(**navigation), like_summaries: Like.summaries_for(@timeline.posts, user: current_user) %>
+        <%= render "posts/entries", entries: @timeline.entries, return_to: root_path(**navigation) %>
       </section>
     <% else %>
-      <p class="p-5 mb-0 text-center text-body-secondary">表示できるツイートはありません</p>
+      <p class="p-5 mb-0 text-center text-body-secondary">表示できるポストはありません</p>
     <% end %>
 
     <% if @timeline.last_page > 1 %>

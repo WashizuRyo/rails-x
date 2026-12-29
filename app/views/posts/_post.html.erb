@@ -1,5 +1,9 @@
-<%# locals: (post:, return_to:, like_summaries:) %>
+<%# locals: (post:, reposter_id:, return_to:, like_summaries:, repost_summaries:) %>
 <article class="p-3 border-bottom">
+  <% if reposter_id %>
+    <%= link_to icon_label("repeat", reposter_id == current_user.id ? "リポスト済み" : "ユーザ ##{reposter_id} がリポスト"),
+          user_path(reposter_id), class: "repost-label d-inline-block mb-1 small text-body-secondary text-decoration-none" %>
+  <% end %>
   <div class="d-flex align-items-baseline gap-2">
     <%= link_to "ユーザ ##{post.user_id}", user_path(post.user_id),
           class: "fw-bold link-body-emphasis text-decoration-none" %>
@@ -9,6 +13,12 @@
   </div>
   <p class="post-body my-2"><%= post.body %></p>
   <div class="d-flex align-items-center gap-2">
+    <% repost_count, reposted = repost_summaries.fetch(post.id, [ 0, false ]) %>
+    <%= button_to post_repost_path(post, return_to: return_to), method: reposted ? :delete : :post,
+          class: "btn btn-sm border-0 #{reposted ? "text-success" : "text-body-secondary"}",
+          aria: { label: "リポスト #{repost_count}件", pressed: reposted } do %>
+      <i class="bi bi-repeat" aria-hidden="true"></i> <%= repost_count %>
+    <% end %>
     <% like_count, liked = like_summaries.fetch(post.id, [ 0, false ]) %>
     <%= button_to post_like_path(post, return_to: return_to), method: liked ? :delete : :post,
           class: "btn btn-sm border-0 text-body-secondary",

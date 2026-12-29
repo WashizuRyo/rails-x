@@ -41,6 +41,35 @@ RSpec.describe "ユーザ", type: :request do
         expect(page.css("article .post-actions form")).to be_empty
       end
 
+      it "閲覧対象のユーザーの投稿とリポストを日時の降順で表示し、他のユーザーのリポストは表示しない" do
+        user_post = user.posts.create!(body: "リポストされたポスト", created_at: 5.hours.ago)
+        other_user_post = other_user.posts.create!(body: "本人のポスト", created_at: 4.hours.ago)
+        Repost.create!(post: user_post, user: other_user, created_at: 3.hours.ago)
+        Repost.create!(post: other_user_post, user: other_user, created_at: 2.hours.ago)
+        Repost.create!(post: other_user_post, user: user, created_at: 1.hour.ago)
+
+        get user_path(other_user)
+
+        articles = Nokogiri::HTML5(response.body).css("article")
+        rows = articles.map { |article| [ article.at_css(".post-body").text, article.at_css(".repost-label")&.text&.strip ] }
+        expect(rows).to eq([
+          [ "本人のポスト", "ユーザ ##{other_user.id} がリポスト" ],
+          [ "リポストされたポスト", "ユーザ ##{other_user.id} がリポスト" ],
+          [ "本人のポスト", nil ]
+        ])
+      end
+
+      it "投稿が0件でも、リポストがあれば表示する" do
+        user_post = user.posts.create!(body: "リポストされたポスト")
+        Repost.create!(post: user_post, user: other_user)
+
+        get user_path(other_user)
+
+        page = Nokogiri::HTML5(response.body)
+        expect(page.css(".post-body").map(&:text)).to eq([ "リポストされたポスト" ])
+        expect(page.text).not_to include("まだ投稿がありません")
+      end
+
       it "自分のポストが0件なら、まだ投稿がないことを表示する" do
         other_user.posts.create!(body: "他のユーザーのポスト")
 
