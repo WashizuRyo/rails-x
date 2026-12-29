@@ -21,9 +21,7 @@ RSpec.describe "フォロー中タブ", type: :request do
     end
 
     context "フォロー中タブの表示" do
-      before do
-        post user_session_path, params: { user: { email: current_user.email, password: "password123" } }
-      end
+      before { sign_in current_user }
 
       it "フォロー中タブへのリンクを表示する" do
         get root_path
@@ -147,7 +145,7 @@ RSpec.describe "フォロー中タブ", type: :request do
   describe "POST /posts" do
     context "フォロー中タブの2ページ目から操作する場合" do
       before do
-        post user_session_path, params: { user: { email: current_user.email, password: "password123" } }
+        sign_in current_user
         current_user.posts.create!(body: "編集・削除できるポスト", created_at: 1.day.ago)
         current_user.outgoing_follows.create!(followed: followed_user)
         35.times { |index| followed_user.posts.create!(body: "フォロー先のポスト#{index}") }
@@ -191,7 +189,7 @@ RSpec.describe "フォロー中タブ", type: :request do
   describe "GET /posts/:id/edit" do
     context "フォロー中タブの2ページ目から操作する場合" do
       before do
-        post user_session_path, params: { user: { email: current_user.email, password: "password123" } }
+        sign_in current_user
         current_user.posts.create!(body: "編集・削除できるポスト", created_at: 1.day.ago)
         current_user.outgoing_follows.create!(followed: followed_user)
         35.times { |index| followed_user.posts.create!(body: "フォロー先のポスト#{index}") }
@@ -212,7 +210,7 @@ RSpec.describe "フォロー中タブ", type: :request do
   describe "PATCH /posts/:id" do
     context "フォロー中タブの2ページ目から操作する場合" do
       before do
-        post user_session_path, params: { user: { email: current_user.email, password: "password123" } }
+        sign_in current_user
         current_user.posts.create!(body: "編集・削除できるポスト", created_at: 1.day.ago)
         current_user.outgoing_follows.create!(followed: followed_user)
         35.times { |index| followed_user.posts.create!(body: "フォロー先のポスト#{index}") }
@@ -239,7 +237,7 @@ RSpec.describe "フォロー中タブ", type: :request do
   describe "DELETE /posts/:id" do
     context "フォロー中タブの2ページ目から操作する場合" do
       before do
-        post user_session_path, params: { user: { email: current_user.email, password: "password123" } }
+        sign_in current_user
         current_user.posts.create!(body: "編集・削除できるポスト", created_at: 1.day.ago)
         current_user.outgoing_follows.create!(followed: followed_user)
         35.times { |index| followed_user.posts.create!(body: "フォロー先のポスト#{index}") }
@@ -265,9 +263,7 @@ RSpec.describe "フォロー中タブ", type: :request do
 
   describe "DELETE /users/:user_id/follow" do
     context "フォロー中タブの表示" do
-      before do
-        post user_session_path, params: { user: { email: current_user.email, password: "password123" } }
-      end
+      before { sign_in current_user }
 
       it "フォローを解除すると、そのユーザーのポストを表示しなくなる" do
         current_user.outgoing_follows.create!(followed: followed_user)
@@ -285,9 +281,7 @@ RSpec.describe "フォロー中タブ", type: :request do
 
   describe "DELETE /posts/:post_id/repost" do
     context "フォロー中タブの表示" do
-      before do
-        post user_session_path, params: { user: { email: current_user.email, password: "password123" } }
-      end
+      before { sign_in current_user }
 
       it "自分のリポストを取り消すと、その行だけを表示しなくなる" do
         current_user.outgoing_follows.create!(followed: followed_user)
