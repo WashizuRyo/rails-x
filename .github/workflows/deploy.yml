@@ -20,6 +20,8 @@ jobs:
     concurrency:
       group: production-deploy
       queue: max
+    # workflow_run can only read caches by default. The conditions above admit only pushes to main.
+    cache-mode: write
     permissions:
       contents: read
       id-token: write
@@ -77,6 +79,10 @@ jobs:
           aws-region: ap-northeast-1
           role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/rails-x-github-deploy
           role-session-name: rails-x-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Expose GitHub Runtime for cache
+        if: steps.main.outputs.current == 'true'
+        uses: crazy-max/ghaction-github-runtime@v4.1.0
 
       - name: Build and push the tested image if missing
         if: steps.main.outputs.current == 'true'

@@ -11,6 +11,7 @@ workflows:
     '.github/workflows/deploy.yml':
         - 'actions/checkout@v7.0.1'
         - 'aws-actions/configure-aws-credentials@v6.3.3'
+        - 'crazy-max/ghaction-github-runtime@v4.1.0'
         - 'ruby/setup-ruby@v1.349.0'
     '.github/workflows/terraform.yml':
         - 'actions/checkout@v7.0.1'
@@ -44,6 +45,11 @@ dependencies:
         commit: 'sha1-789683517d297d8e6dae7a179e3ab5483a61a739'
         owner_id: 57468012
         repo_id: 220391287
+    'crazy-max/ghaction-github-runtime@v4.1.0':
+        ref: 'v4.1.0'
+        commit: 'sha1-878d8b7a6623bf7103d29f99dc61bf060c1253a5'
+        owner_id: 1951866
+        repo_id: 330203279
     'github/gh-actions-lock@verify/v0.5.1':
         ref: 'verify/v0.5.1'
         commit: 'sha1-5fa07d19c267d19e29f4341f10fdf7f516375038'
