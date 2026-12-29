@@ -18,7 +18,7 @@ RSpec.describe "ポストのいいね", type: :request do
         get root_path
         form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{other_user_post.id}/like']")
         expect(form.at_css("button")["aria-pressed"]).to eq("false")
-        expect(form.at_css("button").text.strip).to eq("♡ 0")
+        expect(form.at_css("button").text.strip).to eq("0")
 
         post_like_path = form["action"]
         post post_like_path
@@ -27,7 +27,7 @@ RSpec.describe "ポストのいいね", type: :request do
         follow_redirect!
         form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{other_user_post.id}/like']")
         expect(form.at_css("button")["aria-pressed"]).to eq("true")
-        expect(form.at_css("button").text.strip).to eq("♥ 1")
+        expect(form.at_css("button").text.strip).to eq("1")
       end
 
       it "いいねを取り消すと、件数が1件減る" do
@@ -35,7 +35,7 @@ RSpec.describe "ポストのいいね", type: :request do
         get root_path
         form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{other_user_post.id}/like']")
         expect(form.at_css("button")["aria-pressed"]).to eq("true")
-        expect(form.at_css("button").text.strip).to eq("♥ 1")
+        expect(form.at_css("button").text.strip).to eq("1")
 
         post_like_path = form["action"]
         post post_like_path, params: { _method: form.at_css("input[name='_method']")["value"] }
@@ -44,7 +44,7 @@ RSpec.describe "ポストのいいね", type: :request do
         follow_redirect!
         form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{other_user_post.id}/like']")
         expect(form.at_css("button")["aria-pressed"]).to eq("false")
-        expect(form.at_css("button").text.strip).to eq("♡ 0")
+        expect(form.at_css("button").text.strip).to eq("0")
       end
     end
 
@@ -55,7 +55,7 @@ RSpec.describe "ポストのいいね", type: :request do
         get root_path
         form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{user_post.id}/like']")
         expect(form.at_css("button")["aria-pressed"]).to eq("false")
-        expect(form.at_css("button").text.strip).to eq("♡ 0")
+        expect(form.at_css("button").text.strip).to eq("0")
 
         post_like_path = form["action"]
         post post_like_path
@@ -64,7 +64,7 @@ RSpec.describe "ポストのいいね", type: :request do
         follow_redirect!
         form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{user_post.id}/like']")
         expect(form.at_css("button")["aria-pressed"]).to eq("true")
-        expect(form.at_css("button").text.strip).to eq("♥ 1")
+        expect(form.at_css("button").text.strip).to eq("1")
       end
 
       it "いいねを取り消すと、件数が1件減る" do
@@ -72,7 +72,7 @@ RSpec.describe "ポストのいいね", type: :request do
         get root_path
         form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{user_post.id}/like']")
         expect(form.at_css("button")["aria-pressed"]).to eq("true")
-        expect(form.at_css("button").text.strip).to eq("♥ 1")
+        expect(form.at_css("button").text.strip).to eq("1")
 
         post_like_path = form["action"]
         post post_like_path, params: { _method: form.at_css("input[name='_method']")["value"] }
@@ -81,7 +81,7 @@ RSpec.describe "ポストのいいね", type: :request do
         follow_redirect!
         form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{user_post.id}/like']")
         expect(form.at_css("button")["aria-pressed"]).to eq("false")
-        expect(form.at_css("button").text.strip).to eq("♡ 0")
+        expect(form.at_css("button").text.strip).to eq("0")
       end
     end
 
@@ -148,7 +148,7 @@ RSpec.describe "ポストのいいね", type: :request do
         get user_path(other_user)
         form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{other_user_post.id}/like']")
         expect(form.at_css("button")["aria-pressed"]).to eq("false")
-        expect(form.at_css("button").text.strip).to eq("♡ 0")
+        expect(form.at_css("button").text.strip).to eq("0")
 
         post_like_path = form["action"]
         post post_like_path
@@ -158,7 +158,7 @@ RSpec.describe "ポストのいいね", type: :request do
         follow_redirect!
         form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{other_user_post.id}/like']")
         expect(form.at_css("button")["aria-pressed"]).to eq("true")
-        expect(form.at_css("button").text.strip).to eq("♥ 1")
+        expect(form.at_css("button").text.strip).to eq("1")
       end
 
       it "いいねを取り消すと、元のページに戻り件数が1件減る" do
@@ -166,7 +166,7 @@ RSpec.describe "ポストのいいね", type: :request do
         get user_path(other_user)
         form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{other_user_post.id}/like']")
         expect(form.at_css("button")["aria-pressed"]).to eq("true")
-        expect(form.at_css("button").text.strip).to eq("♥ 1")
+        expect(form.at_css("button").text.strip).to eq("1")
 
         post_like_path = form["action"]
         post post_like_path, params: { _method: form.at_css("input[name='_method']")["value"] }
@@ -176,7 +176,7 @@ RSpec.describe "ポストのいいね", type: :request do
         follow_redirect!
         form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{other_user_post.id}/like']")
         expect(form.at_css("button")["aria-pressed"]).to eq("false")
-        expect(form.at_css("button").text.strip).to eq("♡ 0")
+        expect(form.at_css("button").text.strip).to eq("0")
       end
     end
 
@@ -187,7 +187,7 @@ RSpec.describe "ポストのいいね", type: :request do
         get user_path(user)
         form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{user_post.id}/like']")
         expect(form.at_css("button")["aria-pressed"]).to eq("false")
-        expect(form.at_css("button").text.strip).to eq("♡ 0")
+        expect(form.at_css("button").text.strip).to eq("0")
 
         post_like_path = form["action"]
         post post_like_path
@@ -197,7 +197,7 @@ RSpec.describe "ポストのいいね", type: :request do
         follow_redirect!
         form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{user_post.id}/like']")
         expect(form.at_css("button")["aria-pressed"]).to eq("true")
-        expect(form.at_css("button").text.strip).to eq("♥ 1")
+        expect(form.at_css("button").text.strip).to eq("1")
       end
 
       it "いいねを取り消すと、元のページに戻り件数が1件減る" do
@@ -205,7 +205,7 @@ RSpec.describe "ポストのいいね", type: :request do
         get user_path(user)
         form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{user_post.id}/like']")
         expect(form.at_css("button")["aria-pressed"]).to eq("true")
-        expect(form.at_css("button").text.strip).to eq("♥ 1")
+        expect(form.at_css("button").text.strip).to eq("1")
 
         post_like_path = form["action"]
         post post_like_path, params: { _method: form.at_css("input[name='_method']")["value"] }
@@ -215,7 +215,7 @@ RSpec.describe "ポストのいいね", type: :request do
         follow_redirect!
         form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{user_post.id}/like']")
         expect(form.at_css("button")["aria-pressed"]).to eq("false")
-        expect(form.at_css("button").text.strip).to eq("♡ 0")
+        expect(form.at_css("button").text.strip).to eq("0")
       end
     end
   end
@@ -233,7 +233,7 @@ RSpec.describe "ポストのいいね", type: :request do
       sign_in_as(user)
       get root_path
       form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{other_user_post.id}/like']")
-      expect(form.at_css("button").text.strip).to eq("♡ 0")
+      expect(form.at_css("button").text.strip).to eq("0")
     end
   end
 end

@@ -1,9 +1,11 @@
-<main>
-  <h1>ポストを編集</h1>
+<main class="p-3">
+  <h1 class="h4 mb-3">ポストを編集</h1>
 
   <%= form_with model: @post, url: post_path(@post, return_to: (return_path if params[:return_to])) do |form| %>
     <%= render "posts/body_field", form: form %>
-    <%= form.submit "保存" %>
-    <%= link_to "キャンセル", return_path %>
+    <div class="d-flex justify-content-end gap-2">
+      <%= link_to "キャンセル", return_path, class: "btn btn-outline-light rounded-pill px-4" %>
+      <%= form.submit "保存", class: "btn btn-primary rounded-pill px-4" %>
+    </div>
   <% end %>
 </main>
