@@ -27,6 +27,9 @@ registry:
 builder:
   arch: arm64
   provenance: false
+  cache:
+    type: gha
+    options: mode=max,ignore-error=true
 
 proxy:
   app_port: 3000
