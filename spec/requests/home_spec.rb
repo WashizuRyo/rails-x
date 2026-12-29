@@ -92,12 +92,11 @@ RSpec.describe "/", type: :request do
         expect(page.at_css("form[action='#{posts_path(page: 1)}'] textarea")).to be_present
       end
 
-      it "ポストが0件でもログイン表示の横に自分のページへのリンクを表示する" do
+      it "ポストが0件でもログイン中のメールアドレスと、自分のページへのリンクを表示する" do
         get root_path
 
-        link = page.at_css("p a[href='/users/#{user.id}']")
-        expect(link&.text).to eq("自分のページ")
-        expect(link.parent.text).to include(user.email)
+        expect(page.at_css("main").text).to include(user.email)
+        expect(page.at_css("header a[href='/users/#{user.id}']")&.text).to eq("自分のページ")
       end
 
       it "36件のポストを1ページ目に35件、2ページ目に1件表示する" do

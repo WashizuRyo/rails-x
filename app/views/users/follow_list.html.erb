@@ -1,14 +1,18 @@
 <main>
-  <h1>ユーザ #<%= @user.id %> の<%= heading %></h1>
-  <p><%= link_to "プロフィールに戻る", user_path(@user) %></p>
+  <div class="p-3 border-bottom">
+    <h1 class="h4">ユーザ #<%= @user.id %> の<%= heading %></h1>
+    <%= link_to "プロフィールに戻る", user_path(@user) %>
+  </div>
 
   <% if users.present? %>
-    <ul>
+    <ul class="list-group list-group-flush border-bottom">
       <% users.each do |user| %>
-        <li><%= link_to "ユーザ ##{user.id}", user_path(user) %></li>
+        <li class="list-group-item p-0">
+          <%= link_to "ユーザ ##{user.id}", user_path(user), class: "d-block p-3 fw-bold link-body-emphasis text-decoration-none" %>
+        </li>
       <% end %>
     </ul>
   <% else %>
-    <p><%= empty_message %></p>
+    <p class="p-5 mb-0 text-center text-body-secondary"><%= empty_message %></p>
   <% end %>
 </main>

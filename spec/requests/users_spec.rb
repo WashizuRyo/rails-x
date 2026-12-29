@@ -100,7 +100,7 @@ RSpec.describe "ユーザ", type: :request do
         expect(response).to have_http_status(422)
         error_page = Nokogiri::HTML5(response.body)
         expect(error_page.at_css("#post-body-errors").text).to include("本文を入力してください")
-        expect(error_page.at_css("a[href='#{user_path(user)}']").text).to eq("キャンセル")
+        expect(error_page.at_css("main a[href='#{user_path(user)}']").text).to eq("キャンセル")
         post_path = error_page.at_css("main form")["action"]
         post post_path, params: { _method: "patch", post: { body: "変更後の本文" } }
 

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="ja" data-bs-theme="dark">
   <head>
     <title><%= content_for(:title) || "Rails X" %></title>
     <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -18,19 +18,28 @@
     <link rel="icon" href="/icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/icon.png">
 
+    <%= stylesheet_link_tag "bootstrap.min", "bootstrap-icons.min", "data-turbo-track": "reload" %>
     <%# Includes all stylesheet files in app/assets/stylesheets %>
     <%= stylesheet_link_tag :app, "data-turbo-track": "reload" %>
     <%= javascript_importmap_tags %>
   </head>
 
-  <body>
-    <% if notice.present? %>
-      <p role="status"><%= notice %></p>
-    <% end %>
-    <% if alert.present? %>
-      <p role="alert"><%= alert %></p>
-    <% end %>
+  <body class="d-flex flex-column min-vh-100">
+    <%= render "layouts/navbar" %>
 
-    <%= yield %>
+    <div class="container d-flex flex-column flex-grow-1">
+      <div class="row justify-content-center flex-grow-1">
+        <div class="col-md-10 col-lg-8 col-xl-6 px-0 border-start border-end">
+          <% if notice.present? %>
+            <p class="alert alert-success m-3" role="status"><%= notice %></p>
+          <% end %>
+          <% if alert.present? %>
+            <p class="alert alert-danger m-3" role="alert"><%= alert %></p>
+          <% end %>
+
+          <%= yield %>
+        </div>
+      </div>
+    </div>
   </body>
 </html>

@@ -1,42 +1,45 @@
 <main>
-  <h1>Rails X</h1>
-
   <% if user_signed_in? %>
-    <p>
-      ログイン中: <%= current_user.email %>
-      <%= link_to "自分のページ", user_path(current_user) %>
-    </p>
-    <%= button_to "ログアウト", destroy_user_session_path, method: :delete %>
+    <h1 class="visually-hidden">Rails X</h1>
 
     <% navigation = { tab: @timeline.tab, page: @timeline.current_page }.compact %>
-    <%= form_with model: @post, url: posts_path(**navigation) do |form| %>
+    <p class="px-3 pt-3 mb-0 small text-body-secondary text-break">ログイン中: <%= current_user.email %></p>
+    <%= form_with model: @post, url: posts_path(**navigation), class: "p-3 border-bottom" do |form| %>
       <%= render "posts/body_field", form: form %>
-      <%= form.submit "ポストする" %>
+      <div class="text-end">
+        <%= form.submit "ポストする", class: "btn btn-primary rounded-pill px-4" %>
+      </div>
     <% end %>
 
-    <nav class="timeline-tabs" aria-label="タイムライン">
-      <%= link_to "すべて", root_path, aria: { current: ("page" unless @timeline.tab) } %>
+    <nav class="timeline-tabs nav nav-underline nav-justified border-bottom" aria-label="タイムライン">
+      <%= link_to "すべて", root_path,
+            class: [ "nav-link", { active: !@timeline.tab } ],
+            aria: { current: ("page" unless @timeline.tab) } %>
       <%= link_to "フォロー中", root_path(tab: "following"),
+            class: [ "nav-link", { active: @timeline.tab } ],
             aria: { current: ("page" if @timeline.tab) } %>
     </nav>
 
     <% if @timeline.posts.present? %>
       <section>
-        <h2>ポスト一覧</h2>
+        <h2 class="visually-hidden">ポスト一覧</h2>
         <%= render @timeline.posts, return_to: root_path(**navigation), like_summaries: Like.summaries_for(@timeline.posts, user: current_user) %>
       </section>
     <% else %>
-      <p>表示できるツイートはありません</p>
+      <p class="p-5 mb-0 text-center text-body-secondary">表示できるツイートはありません</p>
     <% end %>
 
     <% if @timeline.last_page > 1 %>
       <%= render "home/pagination", timeline: @timeline %>
     <% end %>
   <% else %>
-    <p>X クローンへようこそ。</p>
-    <nav>
-      <%= link_to "サインアップ", new_user_registration_path %>
-      <%= link_to "ログイン", new_user_session_path %>
-    </nav>
+    <div class="px-3 py-5 text-center">
+      <h1 class="display-4 fw-bold">Rails X</h1>
+      <p class="lead mb-4">X クローンへようこそ。</p>
+      <nav class="d-grid gap-3 col-8 col-sm-6 mx-auto" aria-label="アカウント">
+        <%= link_to "サインアップ", new_user_registration_path, class: "btn btn-primary rounded-pill" %>
+        <%= link_to "ログイン", new_user_session_path, class: "btn btn-outline-light rounded-pill" %>
+      </nav>
+    </div>
   <% end %>
 </main>

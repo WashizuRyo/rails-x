@@ -1,20 +1,28 @@
 <%# locals: (post:, return_to:, like_summaries:) %>
-<article>
-  <%= link_to "ユーザ ##{post.user_id}", user_path(post.user_id) %>
-  <p class="post-body"><%= post.body %></p>
-  <% if post.edited? %>
-    <p>編集済み</p>
-  <% end %>
-  <% like_count, liked = like_summaries.fetch(post.id, [ 0, false ]) %>
-  <%= button_to post_like_path(post, return_to: return_to), method: liked ? :delete : :post,
-        aria: { label: "いいね #{like_count}件", pressed: liked } do %>
-    <span aria-hidden="true"><%= liked ? "♥" : "♡" %></span> <%= like_count %>
-  <% end %>
-  <% if post.user_id == current_user.id %>
-    <div class="post-actions">
-      <%= link_to "編集", edit_post_path(post, return_to: return_to) %>
-      <%= button_to "削除", post_path(post, return_to: return_to), method: :delete,
-            form: { data: { turbo_confirm: "このポストを削除しますか？" } } %>
-    </div>
-  <% end %>
+<article class="p-3 border-bottom">
+  <div class="d-flex align-items-baseline gap-2">
+    <%= link_to "ユーザ ##{post.user_id}", user_path(post.user_id),
+          class: "fw-bold link-body-emphasis text-decoration-none" %>
+    <% if post.edited? %>
+      <span class="small text-body-secondary">編集済み</span>
+    <% end %>
+  </div>
+  <p class="post-body my-2"><%= post.body %></p>
+  <div class="d-flex align-items-center gap-2">
+    <% like_count, liked = like_summaries.fetch(post.id, [ 0, false ]) %>
+    <%= button_to post_like_path(post, return_to: return_to), method: liked ? :delete : :post,
+          class: "btn btn-sm border-0 text-body-secondary",
+          aria: { label: "いいね #{like_count}件", pressed: liked } do %>
+      <i class="bi <%= liked ? "bi-heart-fill text-danger" : "bi-heart" %>" aria-hidden="true"></i> <%= like_count %>
+    <% end %>
+    <% if post.user_id == current_user.id %>
+      <div class="post-actions d-flex align-items-center gap-2 ms-auto">
+        <%= link_to icon_label("pencil", "編集"), edit_post_path(post, return_to: return_to),
+              class: "btn btn-sm border-0 text-body-secondary" %>
+        <%= button_to icon_label("trash", "削除"), post_path(post, return_to: return_to), method: :delete,
+              class: "btn btn-sm border-0 text-body-secondary",
+              form: { data: { turbo_confirm: "このポストを削除しますか？" } } %>
+      </div>
+    <% end %>
+  </div>
 </article>

@@ -134,7 +134,7 @@ RSpec.describe "ポスト", type: :request do
         get edit_post_path(own_post)
 
         page = Nokogiri::HTML5(response.body)
-        cancel = page.at_css("a[href='#{root_path}']")
+        cancel = page.at_css("main a[href='#{root_path}']")
         expect(cancel.text).to eq("キャンセル")
 
         root_path = cancel["href"]
@@ -147,14 +147,14 @@ RSpec.describe "ポスト", type: :request do
         get edit_post_path(own_post, return_to: "https://example.com/")
 
         page = Nokogiri::HTML5(response.body)
-        expect(page.at_css("a[href='#{root_path}']")&.text).to eq("キャンセル")
+        expect(page.at_css("main a[href='#{root_path}']")&.text).to eq("キャンセル")
       end
 
       it "javascript:で始まるURLを戻り先に指定しても、キャンセルのリンク先はホームになる" do
         get edit_post_path(own_post, return_to: "javascript://#{host}/%0Aalert(1)")
 
         page = Nokogiri::HTML5(response.body)
-        expect(page.at_css("a[href='#{root_path}']")&.text).to eq("キャンセル")
+        expect(page.at_css("main a[href='#{root_path}']")&.text).to eq("キャンセル")
       end
 
       it "他人のポストの編集画面には404を返す" do
