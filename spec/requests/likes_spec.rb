@@ -116,6 +116,20 @@ RSpec.describe "ポストのいいね", type: :request do
         expect(form.at_css("button")["aria-pressed"]).to eq("true")
         expect(form.at_css("button").text.strip).to eq("1")
       end
+
+      it "同じポストに2回いいねを送っても、件数は1件のままになる" do
+        other_user_post = other_user.posts.create!(body: "いいねするポスト")
+
+        2.times do
+          post post_like_path(other_user_post)
+          expect(response).to have_http_status(:see_other)
+        end
+
+        follow_redirect!
+        form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{other_user_post.id}/like']")
+        expect(form.at_css("button")["aria-pressed"]).to eq("true")
+        expect(form.at_css("button").text.strip).to eq("1")
+      end
     end
   end
 
