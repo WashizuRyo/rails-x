@@ -4,10 +4,6 @@ RSpec.describe "ポストのいいね", type: :request do
   let(:user) { User.create!(email: "user@example.com", password: "password123") }
   let(:other_user) { User.create!(email: "other@example.com", password: "password123") }
 
-  def sign_in_as(account)
-    post user_session_path, params: { user: { email: account.email, password: "password123" } }
-  end
-
   describe "POST /posts/:post_id/like" do
     context "未ログインの場合" do
       it "いいねを付けられず、ログイン画面へ移動する" do
@@ -16,7 +12,7 @@ RSpec.describe "ポストのいいね", type: :request do
         post post_like_path(other_user_post)
         expect(response).to redirect_to("/users/sign_in")
 
-        sign_in_as(user)
+        sign_in user
         get root_path
         form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{other_user_post.id}/like']")
         expect(form.at_css("button").text.strip).to eq("0")
@@ -24,7 +20,7 @@ RSpec.describe "ポストのいいね", type: :request do
     end
 
     context "ログイン済みの場合" do
-      before { sign_in_as(user) }
+      before { sign_in user }
 
       it "ホームで他のユーザーのポストにいいねを付けると、件数が1件増える" do
         other_user_post = other_user.posts.create!(body: "いいねするポスト")
@@ -132,7 +128,7 @@ RSpec.describe "ポストのいいね", type: :request do
         delete post_like_path(other_user_post)
         expect(response).to redirect_to("/users/sign_in")
 
-        sign_in_as(user)
+        sign_in user
         get root_path
         form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{other_user_post.id}/like']")
         expect(form.at_css("button").text.strip).to eq("1")
@@ -140,7 +136,7 @@ RSpec.describe "ポストのいいね", type: :request do
     end
 
     context "ログイン済みの場合" do
-      before { sign_in_as(user) }
+      before { sign_in user }
 
       it "ホームで他のユーザーのポストのいいねを取り消すと、件数が1件減る" do
         other_user_post = other_user.posts.create!(body: "いいねするポスト")

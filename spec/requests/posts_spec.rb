@@ -16,9 +16,7 @@ RSpec.describe "ポスト", type: :request do
     end
 
     context "ログイン済みの場合" do
-      before do
-        post user_session_path, params: { user: { email: user.email, password: "password123" } }
-      end
+      before { sign_in user }
 
       it "投稿を保存し、成功メッセージを表示する" do
         body = "  日本語😀 https://example.com\n<script>alert(1)</script>  \n"
@@ -112,9 +110,7 @@ RSpec.describe "ポスト", type: :request do
     end
 
     context "ログイン済みの場合" do
-      before do
-        post user_session_path, params: { user: { email: user.email, password: "password123" } }
-      end
+      before { sign_in user }
 
       let!(:own_post) { user.posts.create!(body: "元の本文", created_at: 1.year.ago) }
 
@@ -204,9 +200,7 @@ RSpec.describe "ポスト", type: :request do
     end
 
     context "ログイン済みの場合" do
-      before do
-        post user_session_path, params: { user: { email: user.email, password: "password123" } }
-      end
+      before { sign_in user }
 
       let!(:own_post) { user.posts.create!(body: "元の本文", created_at: 1.year.ago) }
 
@@ -240,8 +234,8 @@ RSpec.describe "ポスト", type: :request do
 
         patch post_path(own_post), params: { post: { body: "編集後の本文" } }
         expect(response).to have_http_status(:see_other)
-        delete destroy_user_session_path
-        post user_session_path, params: { user: { email: other_user.email, password: "password123" } }
+        sign_out user
+        sign_in other_user
         get root_path
 
         page = Nokogiri::HTML5(response.body)
@@ -256,8 +250,8 @@ RSpec.describe "ポスト", type: :request do
 
         patch post_path(own_post), params: { post: { body: "編集後の本文" } }
         expect(response).to have_http_status(:see_other)
-        delete destroy_user_session_path
-        post user_session_path, params: { user: { email: other_user.email, password: "password123" } }
+        sign_out user
+        sign_in other_user
         get root_path
 
         page = Nokogiri::HTML5(response.body)
@@ -337,9 +331,7 @@ RSpec.describe "ポスト", type: :request do
     end
 
     context "ログイン済みの場合" do
-      before do
-        post user_session_path, params: { user: { email: user.email, password: "password123" } }
-      end
+      before { sign_in user }
 
       let!(:own_post) { user.posts.create!(body: "削除する投稿") }
 

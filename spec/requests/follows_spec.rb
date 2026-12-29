@@ -4,10 +4,6 @@ RSpec.describe "ユーザのフォロー", type: :request do
   let(:user) { User.create!(email: "user@example.com", password: "password123") }
   let(:other_user) { User.create!(email: "other@example.com", password: "password123") }
 
-  def sign_in_as(account)
-    post user_session_path, params: { user: { email: account.email, password: "password123" } }
-  end
-
   describe "POST /users/:user_id/follow" do
     it "未ログインの場合はフォローできない" do
       post user_follow_path(other_user)
@@ -15,7 +11,7 @@ RSpec.describe "ユーザのフォロー", type: :request do
     end
 
     context "ログイン済みの場合" do
-      before { sign_in_as(user) }
+      before { sign_in user }
 
       it "ユーザをフォローすると、ボタンとフォロワー数が更新される" do
         get user_path(other_user)
@@ -99,7 +95,7 @@ RSpec.describe "ユーザのフォロー", type: :request do
     end
 
     context "ログイン済みの場合" do
-      before { sign_in_as(user) }
+      before { sign_in user }
 
       it "フォロー中のユーザーがいないときは、空の案内を表示する" do
         [ user, other_user ].each do |account|
@@ -137,7 +133,7 @@ RSpec.describe "ユーザのフォロー", type: :request do
     end
 
     context "ログイン済みの場合" do
-      before { sign_in_as(user) }
+      before { sign_in user }
 
       it "フォロワーがいないときは、空の案内を表示する" do
         [ user, other_user ].each do |account|
@@ -175,7 +171,7 @@ RSpec.describe "ユーザのフォロー", type: :request do
     end
 
     context "ログイン済みの場合" do
-      before { sign_in_as(user) }
+      before { sign_in user }
 
       it "相手のプロフィールからフォローを解除すると、ボタンとフォロワー数が更新される" do
         Follow.create!(follower: user, followed: other_user)
@@ -211,7 +207,7 @@ RSpec.describe "ユーザのフォロー", type: :request do
   end
 
   describe "GET /users/:id" do
-    before { sign_in_as(user) }
+    before { sign_in user }
 
     it "自分のプロフィールにフォロー操作を表示しない" do
       get user_path(user)
@@ -232,7 +228,7 @@ RSpec.describe "ユーザのフォロー", type: :request do
   end
 
   describe "DELETE /users" do
-    before { sign_in_as(user) }
+    before { sign_in user }
 
     it "フォローしていたユーザーが退会すると、フォローから消える" do
       Follow.create!(follower: user, followed: other_user)
@@ -241,7 +237,7 @@ RSpec.describe "ユーザのフォロー", type: :request do
       delete user_registration_path
       expect(response).to redirect_to(root_path)
 
-      sign_in_as(other_user)
+      sign_in other_user
       get user_path(other_user)
       page = Nokogiri::HTML5(response.body)
       expect(page.at_css("a[href='#{following_user_path(other_user)}']").text).to eq("フォロー中 0人")
@@ -256,7 +252,7 @@ RSpec.describe "ユーザのフォロー", type: :request do
       delete user_registration_path
       expect(response).to redirect_to(root_path)
 
-      sign_in_as(other_user)
+      sign_in other_user
       get user_path(other_user)
       page = Nokogiri::HTML5(response.body)
       expect(page.at_css("a[href='#{followers_user_path(other_user)}']").text).to eq("フォロワー 1人")

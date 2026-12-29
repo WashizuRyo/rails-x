@@ -21,9 +21,7 @@ RSpec.describe "/", type: :request do
     end
 
     context "ログイン済みの場合" do
-      before do
-        post user_session_path, params: { user: { email: user.email, password: "password123" } }
-      end
+      before { sign_in user }
 
       it "全ユーザーのポストを日時とIDの降順で、投稿者の個別ページへのリンク付きで表示する" do
         same_time = 1.day.ago
