@@ -1,0 +1,7 @@
+<%# locals: (entries:, return_to:) %>
+<% posts = entries.map(&:post) %>
+<% like_summaries = Like.summaries_for(posts, user: current_user) %>
+<% repost_summaries = Repost.summaries_for(posts, user: current_user) %>
+<% entries.each do |entry| %>
+  <%= render entry.post, reposter_id: entry.reposter_id, return_to: return_to, like_summaries: like_summaries, repost_summaries: repost_summaries %>
+<% end %>
