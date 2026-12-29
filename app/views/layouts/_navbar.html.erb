@@ -1,0 +1,15 @@
+<header class="navbar sticky-top bg-body border-bottom">
+  <div class="container flex-nowrap">
+    <%= link_to "Rails X", root_path, class: "navbar-brand fw-bold" %>
+    <nav class="d-flex align-items-center gap-2" aria-label="メインメニュー">
+      <% if user_signed_in? %>
+        <%= link_to icon_label("person", "自分のページ"), user_path(current_user), class: "btn btn-sm border-0" %>
+        <%= button_to icon_label("box-arrow-right", "ログアウト"), destroy_user_session_path,
+              method: :delete, class: "btn btn-sm border-0" %>
+      <% else %>
+        <%= link_to "ログイン", new_user_session_path, class: "btn btn-sm btn-outline-light rounded-pill px-3" %>
+        <%= link_to "サインアップ", new_user_registration_path, class: "btn btn-sm btn-primary rounded-pill px-3" %>
+      <% end %>
+    </nav>
+  </div>
+</header>
