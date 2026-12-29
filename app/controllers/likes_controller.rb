@@ -3,14 +3,12 @@ class LikesController < ApplicationController
   before_action :set_post
 
   def create
-    current_user.likes.insert({ post_id: @post.id }, unique_by: [ :post_id, :user_id ], returning: false)
+    current_user.likes.find_or_create_by!(post: @post)
     redirect_to return_path, status: :see_other
-  rescue ActiveRecord::InvalidForeignKey
-    head :not_found
   end
 
   def destroy
-    current_user.likes.where(post_id: @post.id).delete_all
+    current_user.likes.destroy_by(post: @post)
     redirect_to return_path, status: :see_other
   end
 
