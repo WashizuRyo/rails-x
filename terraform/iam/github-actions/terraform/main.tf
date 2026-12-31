@@ -142,6 +142,11 @@ resource "aws_iam_role_policy" "terraform_plan" {
       },
       {
         Effect   = "Allow"
+        Action   = ["acm:DescribeCertificate", "acm:ListTagsForCertificate"]
+        Resource = "arn:aws:acm:us-east-1:${var.aws_account_id}:certificate/*"
+      },
+      {
+        Effect   = "Allow"
         Action   = "s3:ListBucket"
         Resource = local.state_bucket_arn
       },
