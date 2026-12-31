@@ -193,6 +193,9 @@ bin/kamal dbc                    # psql で接続
 
 #### バックアップの取得
 
+保存先のバケット名は、環境変数 `KAMAL_DATABASE_BACKUP_BUCKET` でコンテナに渡します。GitHub Actions からの
+デプロイでは、GitHub の `production` 環境の同じ名前のシークレットを使います。
+
 「手元からの操作」の接続先を設定し、次のコマンドを実行します。
 
 ```sh
