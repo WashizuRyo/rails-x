@@ -79,4 +79,5 @@ aliases:
 asset_path: /rails/public/assets
 
 # The default of 5 fills the 8 GB disk that the database shares.
-retain_containers: 2
+# Counts the web and backup containers together, so this keeps two previous versions.
+retain_containers: 4
