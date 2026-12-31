@@ -44,10 +44,23 @@ data "aws_iam_policy_document" "ec2_boundary" {
     ]
     resources = [local.ecr_repo_arn]
   }
+
+  statement {
+    actions = ["ses:SendEmail", "ses:SendRawEmail"]
+    # While the account is in the SES sandbox, SES also authorizes the recipient's identity.
+    resources = ["arn:aws:ses:ap-northeast-1:${var.aws_account_id}:identity/*"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "ses:FromAddress"
+      values   = ["no-reply@rails-x.washizu.link"]
+    }
+  }
 }
 
 resource "aws_iam_policy" "ec2_boundary" {
-  name        = "rails-x-ec2-boundary"
+  name = "rails-x-ec2-boundary"
+  # Changing the description would replace the policy while the EC2 role uses it, so it omits SES.
   description = "Limits the Rails X EC2 role to Systems Manager and ECR pull access."
   policy      = data.aws_iam_policy_document.ec2_boundary.json
 }

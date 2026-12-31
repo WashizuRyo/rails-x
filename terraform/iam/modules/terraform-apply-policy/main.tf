@@ -11,6 +11,9 @@ locals {
   ssm_policy_arn   = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
   ec2_boundary_arn = "arn:aws:iam::${var.aws_account_id}:policy/rails-x-ec2-boundary"
 
+  mail_domain       = "rails-x.washizu.link"
+  mail_identity_arn = "arn:aws:ses:${local.region}:${var.aws_account_id}:identity/${local.mail_domain}"
+
   cloudfront_service_role_arn = "arn:aws:iam::${var.aws_account_id}:role/aws-service-role/vpcorigin.cloudfront.amazonaws.com/AWSServiceRoleForCloudFrontVPCOrigin"
 }
 
@@ -181,6 +184,55 @@ output "json" {
         Action    = "iam:CreateServiceLinkedRole"
         Resource  = local.cloudfront_service_role_arn
         Condition = { StringEquals = { "iam:AWSServiceName" = "vpcorigin.cloudfront.amazonaws.com" } }
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "ses:CreateEmailIdentity",
+          "ses:DeleteEmailIdentity",
+          "ses:GetEmailIdentity",
+          "ses:ListTagsForResource",
+          "ses:PutEmailIdentityDkimSigningAttributes",
+          "ses:PutEmailIdentityMailFromAttributes",
+          "ses:TagResource",
+          "ses:UntagResource",
+        ]
+        Resource = local.mail_identity_arn
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["route53:ListHostedZones", "route53:ListHostedZonesByName"]
+        Resource = "*"
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "route53:GetHostedZone",
+          "route53:ListResourceRecordSets",
+          "route53:ListTagsForResource",
+        ]
+        Resource = "arn:aws:route53:::hostedzone/*"
+      },
+      {
+        Effect   = "Allow"
+        Action   = "route53:GetChange"
+        Resource = "arn:aws:route53:::change/*"
+      },
+      {
+        # Only records for the Rails X subdomain, not the rest of the domain.
+        Effect   = "Allow"
+        Action   = "route53:ChangeResourceRecordSets"
+        Resource = "arn:aws:route53:::hostedzone/*"
+        Condition = {
+          "ForAllValues:StringLike" = {
+            "route53:ChangeResourceRecordSetsNormalizedRecordNames" = [
+              local.mail_domain,
+              "*.${local.mail_domain}",
+            ]
+          }
+          # ForAllValues also matches when the key is missing.
+          Null = { "route53:ChangeResourceRecordSetsNormalizedRecordNames" = "false" }
+        }
       },
     ]
   })
