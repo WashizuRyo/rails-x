@@ -1,4 +1,4 @@
-# This repository is public, so pass the address when applying instead of writing it here.
+# This repository is public, so keep the address in terraform.tfvars, which Git ignores.
 # Without a default, forgetting it stops the apply instead of removing the subscription.
 variable "alert_email" {
   type        = string

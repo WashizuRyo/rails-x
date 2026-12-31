@@ -261,25 +261,37 @@ aws --profile rails-x-admin s3 ls --recursive "s3://rails-x-db-backups-$account_
 手動のバックアップは記録しません。次に成功すると、解除のメールが届きます。
 
 監視とメールの通知先は、バケットと一緒に手元から適用します。このリポジトリは公開されているため、
-メールアドレスはコードに書かず、適用のたびに `alert_email` で渡します。渡し忘れると入力を求められ、通知先が消えることはありません。
+メールアドレスはコードに書かず、手元の `terraform/backup/terraform.tfvars` に書きます。このファイルは Git の管理から外してあり、
+適用のたびに自動で読み込まれます。ファイルがないと入力を求められ、通知先が消えることはありません。
+
+```hcl
+alert_email = "YOUR_EMAIL_ADDRESS"
+```
 
 ```sh
 account_id=$(aws --profile rails-x-admin sts get-caller-identity --query Account --output text)
 AWS_PROFILE=rails-x-admin terraform -chdir=terraform/backup init \
   -backend-config="bucket=rails-x-tfstate-$account_id"
 AWS_PROFILE=rails-x-admin terraform -chdir=terraform/backup apply \
-  -var="aws_account_id=$account_id" -var="alert_email=YOUR_EMAIL_ADDRESS"
+  -var="aws_account_id=$account_id"
 ```
+
+`plan` ではアドレスが隠れます。変更していないのに `aws_sns_topic_subscription` が作り直しになるときは、アドレスが違うので適用しません。
 
 初回とアドレスの変更時は、AWS から確認メールが届きます。48 時間以内にリンクを開くと、登録が完了します。
 期限が切れたら、もう一度適用すると新しい確認メールが届きます。
 
-最初の自動バックアップの成功が記録されるまで、アラームは警告状態です。その間に警告のメールが 1 通届くことがありますが、
-最初の成功が記録されると解除のメールが届きます。
+最初の自動バックアップの成功が記録されるまで、アラームは警告状態です。その間に警告のメールが 1 通届くことがあります。
+最初の成功が記録されると、解除のメールが届きます。成功しなくても新しいメールは届かないため、次の 4 時のあとに `OK` になったことを必ず確認します。
+
+```sh
+aws --profile rails-x-admin --region ap-northeast-1 cloudwatch describe-alarms \
+  --alarm-names rails-x-db-daily-backup-missing --query 'MetricAlarms[0].StateValue' --output text
+```
 
 アラームのメールが届いたら、「手元からの操作」の接続先を設定して、次の順に確認します。
 
-1. `bin/kamal app details --roles backup` で、コンテナが動いているかを確認します。動いていなければ、`bin/kamal app version --roles web` で `web` のバージョンを、`bin/kamal app containers` で `backup` のコンテナのバージョンを調べ、`bin/kamal app start --roles backup --version <backup のバージョン>` で起動します。`web` と同じバージョンのコンテナを選び、なければ（`web` だけを古いバージョンに戻したとき）最も新しいものを選びます。`backup` のコンテナが 1 つもなければ、`bin/kamal app boot --roles backup --version <バージョン>` で作り直します。バージョンには `web` と同じものを指定し、それが日次バックアップを追加する前のものなら、追加後の公開済みのバージョンを指定します。EC2 に接続できなければ、AWS のコンソールで EC2 の状態を確認します。
+1. `bin/kamal app details --roles backup` で、コンテナが動いているかを確認します。動いていなければ、`bin/kamal app version --roles web` で `web` のバージョンを、`bin/kamal app containers` で `backup` のコンテナのバージョンを調べ、`bin/kamal app start --roles backup --version <backup のバージョン>` で起動します。`web` と同じバージョンのコンテナを選び、なければ（`web` だけを古いバージョンに戻したとき）最も新しいものを選びます。`backup` のコンテナが 1 つもなければ、`bin/kamal build pull --version <バージョン>` でイメージを取得し、`bin/kamal app boot --roles backup --version <バージョン>` で作り直します。バージョンには `web` と同じものを指定し、それが日次バックアップを追加する前のものなら、追加後の公開済みのバージョンを指定します。EC2 に接続できなければ、AWS のコンソールで EC2 の状態を確認します。
 2. `bin/kamal app logs --roles backup --since 48h` で、失敗の原因を確認します。4 時の記録がなければ、デプロイで入れ替わった古いコンテナに残っている場合があります。`bin/kamal app containers` で古い `backup` のコンテナの ID を調べ、`bin/kamal app logs --roles backup --container-id <ID> --since 48h` で確認します。どのコンテナにもなければ、4 時にサーバーかコンテナが止まっていた可能性があります。
 3. 原因を直し、`bin/kamal backup` で手動のバックアップを取ります。`web` だけを古いバージョンに戻しているときは、`--version <backup のバージョン>` を付けます。手動の成功ではアラームは解除されず、次の 4 時の自動バックアップが成功すると解除されます。
 
