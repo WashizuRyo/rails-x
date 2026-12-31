@@ -30,6 +30,7 @@ resource "aws_cloudfront_vpc_origin" "rails" {
 resource "aws_cloudfront_distribution" "rails" {
   enabled         = true
   comment         = "Rails X"
+  aliases         = [local.app_domain]
   is_ipv6_enabled = true
   http_version    = "http2and3"
   # Includes Japan, unlike PriceClass_100.
@@ -74,12 +75,8 @@ resource "aws_cloudfront_distribution" "rails" {
   }
 
   viewer_certificate {
-    cloudfront_default_certificate = true
+    acm_certificate_arn      = aws_acm_certificate_validation.rails.certificate_arn
+    ssl_support_method       = "sni-only"
+    minimum_protocol_version = "TLSv1.2_2021"
   }
-}
-
-# The repository is public, so keep the URL out of the GitHub Actions logs.
-output "public_url" {
-  value     = "https://${aws_cloudfront_distribution.rails.domain_name}"
-  sensitive = true
 }
