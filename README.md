@@ -171,6 +171,9 @@ bin/kamal rollback "$version"
 
 日次バックアップを追加する前のバージョンに戻すときは、どちらのコマンドにも `--roles web` を付けます。
 そのイメージでは `backup` ロールを起動できず、付けないと失敗します。`backup` ロールは今のバージョンのまま動き続けます。
+この状態で `bin/kamal app stop` を実行すると、`bin/kamal app start --version` では `web` しか再開せず、日次バックアップが止まります。
+`bin/kamal app containers` で `backup` のコンテナのバージョンを調べ、
+`bin/kamal app start --roles backup --version <backup のバージョン>` でも再開します。
 
 起動を確認するときは、ポートフォワードを開いたまま、別のターミナルで
 `curl -i http://127.0.0.1:3000/up` を実行します。
