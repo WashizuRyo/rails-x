@@ -1,11 +1,6 @@
 locals {
-  mail_domain      = "rails-x.washizu.link"
+  mail_domain      = local.app_domain
   mail_from_domain = "bounce.${local.mail_domain}"
-}
-
-# Route 53 created this zone when the domain was registered.
-data "aws_route53_zone" "main" {
-  name = "washizu.link"
 }
 
 resource "aws_sesv2_email_identity" "rails" {
