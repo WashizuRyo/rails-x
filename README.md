@@ -106,8 +106,14 @@ DB のバックアップ用バケット（`terraform/backup/`）も、Actions �
 - `plan` の結果は誰でも閲覧できます。秘密情報を扱う変数や出力には `sensitive = true` を指定します。
 - アプリのデプロイは Terraform の承認を待ちません。新しいインフラが必要なアプリの変更は、Terraform の適用後に別の PR でマージします。
 
-EC2 を作り直すと、DB のデータはすべて消えます。先に `bin/kamal backup` でバックアップを取り、
-作り直したあとに「バックアップからの復元」の手順で戻します。ID と SSH ホスト鍵も変わるため、次の更新が必要です。
+EC2 を作り直すと、DB のデータはすべて消えます。バックアップのあとの書き込みも失われないように、
+アプリを止めてからバックアップを取ります。`main` にマージするとアプリもデプロイされて再開するため、次の順に進めます。
+
+1. 変更を `main` にマージし、**Deploy to production** が終わるまで待ちます。`apply` はまだ承認しません。
+2. `bin/kamal app stop` でアプリを止め、`bin/kamal backup` でバックアップを取ります。作り直しが終わるまで、`main` に何もマージしません。
+3. バックアップの成功を確認してから、`apply` を承認します。
+
+DB は、作り直したあとに「バックアップからの復元」の手順で戻します。ID と SSH ホスト鍵も変わるため、次の更新が必要です。
 
 1. `terraform/iam/local/kamal/` と `terraform/iam/github-actions/deploy/` の `ec2_instance_id` を更新し、手元から適用します。
 2. Session Manager で EC2 に接続し、`cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub` でホスト公開鍵を取得します。GitHub の `production` 環境の `KAMAL_EC2_INSTANCE_ID` と `KAMAL_SSH_HOST_KEY` を更新します。
@@ -275,11 +281,19 @@ done
 バックアップより後に書き込まれたデータは、切り替え後の DB には含まれません。
 作業中にデプロイが動くとアプリが再開するため、終わるまで `main` にマージしません。
 
+先に、動いているアプリのバージョンを調べます。アプリを止めたあとは調べられません。
+指定しないと、`bin/kamal app start` は手元のコミットのバージョンを起動しようとして、アプリを再開できないことがあります。
+
+```sh
+bin/kamal app version
+version=YOUR_RUNNING_VERSION   # 表示されたコミット SHA
+```
+
 アプリを止め、DB の名前を入れ替えて、再開します。止めている間、サイトは表示できません。
 
 ```sh
 bin/kamal app stop &&
-  db psql -U rails_x -d postgres -v ON_ERROR_STOP=1 <<'SQL' && bin/kamal app start
+  db psql -U rails_x -d postgres -v ON_ERROR_STOP=1 <<'SQL' && bin/kamal app start --version "$version"
 BEGIN;
 ALTER DATABASE rails_x_production RENAME TO rails_x_before_restore;
 ALTER DATABASE rails_x_restored RENAME TO rails_x_production;
@@ -288,14 +302,15 @@ SQL
 ```
 
 「being accessed by other users」と表示されたら、入れ替えは行われず、アプリは止まったままです。`bin/kamal dbc` や
-`bin/kamal console` などの接続を閉じて、同じコマンドをもう一度実行します。中止するときは `bin/kamal app start` で再開します。
+`bin/kamal console` などの接続を閉じて、同じコマンドをもう一度実行します。中止するときは `bin/kamal app start --version "$version"` で再開します。
 バックアップのあとに追加されたマイグレーションは、アプリの起動時に実行されます。
 
-取り消すときは、逆に入れ替えます。切り替え後に書き込まれたデータは `rails_x_restored` に残ります。
+取り消すときは、逆に入れ替えます。`version` には、上と同じ値を使います。
+切り替え後に書き込まれたデータは `rails_x_restored` に残ります。
 
 ```sh
 bin/kamal app stop &&
-  db psql -U rails_x -d postgres -v ON_ERROR_STOP=1 <<'SQL' && bin/kamal app start
+  db psql -U rails_x -d postgres -v ON_ERROR_STOP=1 <<'SQL' && bin/kamal app start --version "$version"
 BEGIN;
 ALTER DATABASE rails_x_production RENAME TO rails_x_restored;
 ALTER DATABASE rails_x_before_restore RENAME TO rails_x_production;
