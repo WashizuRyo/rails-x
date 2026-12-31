@@ -277,7 +277,7 @@ aws --profile rails-x-admin --region ap-northeast-1 sns subscribe --protocol ema
 
 アラームのメールが届いたら、「手元からの操作」の接続先を設定して、次の順に確認します。
 
-1. `bin/kamal app details --roles backup` で、コンテナが動いているかを確認します。動いていなければ `bin/kamal app start --roles backup` で起動します。EC2 に接続できなければ、AWS のコンソールで EC2 の状態を確認します。
+1. `bin/kamal app details --roles backup` で、コンテナが動いているかを確認します。動いていなければ、`bin/kamal app version --roles web` で動いているアプリのバージョンを調べ、`bin/kamal app start --roles backup --version <表示されたバージョン>` で起動します。EC2 に接続できなければ、AWS のコンソールで EC2 の状態を確認します。
 2. `bin/kamal app logs --roles backup --since 48h` で、失敗の原因を確認します。
 3. 原因を直し、`bin/kamal backup` で手動のバックアップを取ります。手動の成功ではアラームは解除されず、次の 4 時の自動バックアップが成功すると解除されます。
 
