@@ -62,7 +62,7 @@ Terraform で作った AWS 環境に、Kamal で Rails をデプロイします�
 | AWS プロファイル | IAM | 用途 | できること |
 | --- | --- | --- | --- |
 | `rails-x-admin` | ユーザー `rails-x-admin` | IAM と state バケットの変更 | すべての操作。MFA が必須 |
-| `rails-x-terraform` | ロール `rails-x-terraform` | 手元からの Terraform の実行 | Rails 基盤と ECR の作成・変更・削除、その state の読み書き。MFA が必須 |
+| `rails-x-terraform` | ロール `rails-x-terraform` | 手元からの Terraform の実行 | Rails 基盤と ECR、SES の送信ドメイン、`rails-x.washizu.link` 以下の DNS レコードの作成・変更・削除、その state の読み書き。MFA が必須 |
 | `rails-x-kamal` | ユーザー `rails-x-kamal` | 手元からのデプロイ | ECR へのイメージの公開と取得、`rails-x/production` シークレットの管理、Rails EC2 への接続。MFA が必須 |
 
 ログインは `aws login --profile <プロファイル名>` で行います。`rails-x-terraform` はロールなので、
@@ -73,7 +73,7 @@ GitHub Actions と EC2 は、次のロールを自動で使います。
 | ロール | 使う場所 | できること |
 | --- | --- | --- |
 | `rails-x-github-deploy` | **Deploy to production** | ECR へのイメージの公開と取得、`rails-x/production` シークレットの読み取り、Rails EC2 への接続 |
-| `rails-x-github-terraform-plan` | **Terraform** の `plan` | Rails 基盤と ECR、その state の読み取り |
+| `rails-x-github-terraform-plan` | **Terraform** の `plan` | Rails 基盤と ECR、SES、DNS、その state の読み取り |
 | `rails-x-github-terraform-apply` | **Terraform** の承認後の `apply` | `rails-x-terraform` ロールと同じ |
 | `rails-x-ec2` | Rails EC2 | ECR からのイメージの取得、Session Manager への接続 |
 
