@@ -5,6 +5,7 @@ on:
     paths: &paths
       - terraform/**
       - '!terraform/iam/**'
+      - '!terraform/backup/**'
       - '!terraform/bootstrap/state-backend/**'
       - .github/workflows/terraform.yml
       - .github/scripts/terraform-*
@@ -122,7 +123,7 @@ jobs:
       - name: Check that main has no newer Terraform changes
         run: |
           git fetch --quiet --depth=1 origin main
-          if ! git diff --quiet HEAD FETCH_HEAD -- terraform ':!terraform/iam' ':!terraform/bootstrap/state-backend'; then
+          if ! git diff --quiet HEAD FETCH_HEAD -- terraform ':!terraform/iam' ':!terraform/backup' ':!terraform/bootstrap/state-backend'; then
             echo "::error::main has newer Terraform changes. Approve the latest Terraform run instead."
             exit 1
           fi

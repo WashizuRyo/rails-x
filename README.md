@@ -56,6 +56,7 @@ Terraform で作った AWS 環境に、Kamal で Rails をデプロイします�
 | 公開 | CloudFront の VPC オリジン経由。EC2 が受信するのは CloudFront からの 3000 番だけ |
 | 管理用の接続 | SSH は Session Manager 経由 |
 | Terraform の state | S3 の `rails-x-tfstate-<AWSアカウントID>` |
+| DB のバックアップ | S3 の `rails-x-db-backups-<AWSアカウントID>`。30 日で期限切れになり、その約 7 日後に完全に削除 |
 
 ### IAM
 
@@ -63,7 +64,7 @@ Terraform で作った AWS 環境に、Kamal で Rails をデプロイします�
 
 | AWS プロファイル | IAM | 用途 | できること |
 | --- | --- | --- | --- |
-| `rails-x-admin` | ユーザー `rails-x-admin` | IAM と state バケットの変更 | すべての操作。MFA が必須 |
+| `rails-x-admin` | ユーザー `rails-x-admin` | IAM、state バケット、バックアップ用バケットの変更 | すべての操作。MFA が必須 |
 | `rails-x-terraform` | ロール `rails-x-terraform` | 手元からの Terraform の実行 | Rails 基盤と ECR、SES の送信ドメイン、`rails-x.washizu.link` の証明書と、そのドメイン以下の DNS レコードの作成・変更・削除、その state の読み書き。MFA が必須 |
 | `rails-x-kamal` | ユーザー `rails-x-kamal` | 手元からのデプロイ | ECR へのイメージの公開と取得、`rails-x/production` シークレットの管理、Rails EC2 への接続。MFA が必須 |
 
@@ -77,7 +78,7 @@ GitHub Actions と EC2 は、次のロールを自動で使います。
 | `rails-x-github-deploy` | **Deploy to production** | ECR へのイメージの公開と取得、`rails-x/production` シークレットの読み取り、Rails EC2 への接続 |
 | `rails-x-github-terraform-plan` | **Terraform** の `plan` | Rails 基盤と ECR、SES、DNS、証明書、その state の読み取り |
 | `rails-x-github-terraform-apply` | **Terraform** の承認後の `apply` | `rails-x-terraform` ロールと同じ |
-| `rails-x-ec2` | Rails EC2 | ECR からのイメージの取得、Session Manager への接続、`no-reply@rails-x.washizu.link` からのメールの送信 |
+| `rails-x-ec2` | Rails EC2 | ECR からのイメージの取得、Session Manager への接続、`no-reply@rails-x.washizu.link` からのメールの送信、DB のバックアップの追加（読み取りと削除は不可） |
 
 `rails-x-ec2` は `terraform/rails.tf`、それ以外は `terraform/iam/` で管理します。
 Terraform 用のロールが変更できる IAM は、Rails EC2 用のロールとインスタンスプロファイルだけです。
@@ -93,6 +94,7 @@ ECR に公開し、EC2 にデプロイします。`main` が先へ進んでい�
 
 Rails 基盤（`terraform/`）と ECR（`terraform/bootstrap/ecr/`）は、**Terraform** ワークフローで適用します。
 IAM と state バケットは、Actions が自分の権限を変更できないように、手元から `rails-x-admin` で適用します。
+DB のバックアップ用バケット（`terraform/backup/`）も、Actions がバックアップを消せないように、同じ方法で適用します。
 
 1. PR で `plan` が動くので、Summary で差分を確認します。
 2. `main` にマージすると再び `plan` が動き、差分があれば承認待ちになります。
