@@ -56,7 +56,7 @@ Terraform で作った AWS 環境に、Kamal で Rails をデプロイします�
 | 公開 | CloudFront の VPC オリジン経由。EC2 が受信するのは CloudFront からの 3000 番だけ |
 | 管理用の接続 | SSH は Session Manager 経由 |
 | Terraform の state | S3 の `rails-x-tfstate-<AWSアカウントID>` |
-| DB のバックアップ | S3 の `rails-x-db-backups-<AWSアカウントID>`。30 日で期限切れになり、その約 7 日後に完全に削除 |
+| DB のバックアップ | S3 の `rails-x-db-backups-<AWSアカウントID>`。30 日で期限切れになり、その約 30 日後に完全に削除 |
 
 ### IAM
 

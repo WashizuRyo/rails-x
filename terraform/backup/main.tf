@@ -72,8 +72,9 @@ resource "aws_s3_bucket_lifecycle_configuration" "backups" {
       days = 30
     }
 
+    # A compromised instance can overwrite every backup at once, so keep the originals for as long as a normal backup.
     noncurrent_version_expiration {
-      noncurrent_days = 7
+      noncurrent_days = 30
     }
 
     abort_incomplete_multipart_upload {
