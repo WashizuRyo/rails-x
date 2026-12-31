@@ -1,0 +1,2 @@
+# Times are in UTC. This is 4:00 in Japan.
+0 19 * * * bin/rails db:backup:daily

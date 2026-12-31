@@ -5,15 +5,17 @@ require "tempfile"
 class DatabaseBackup
   Result = Data.define(:key, :size)
 
-  def initialize(bucket:, s3: default_s3_client, database: ActiveRecord::Base.connection_db_config.configuration_hash)
+  # The kind separates manual and daily backups in the bucket.
+  def initialize(bucket:, kind: "manual", s3: default_s3_client, database: ActiveRecord::Base.connection_db_config.configuration_hash)
     @bucket = bucket
+    @kind = kind
     @s3 = s3
     @database = database
   end
 
   # Raises if any step fails. An unreadable dump never reaches S3.
   def create!
-    key = "manual/#{Time.now.utc.strftime("%Y%m%dT%H%M%SZ")}.dump"
+    key = "#{@kind}/#{Time.now.utc.strftime("%Y%m%dT%H%M%SZ")}.dump"
 
     Tempfile.create([ "database", ".dump" ], binmode: true) do |file|
       dump_to(file.path)

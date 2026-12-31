@@ -43,6 +43,13 @@ RSpec.describe DatabaseBackup do
     expect(Dir.children(temporary_directory)).to be_empty
   end
 
+  it "stores daily backups separately from manual ones" do
+    result = DatabaseBackup.new(bucket: "backups", kind: "daily", s3:).create!
+
+    expect(result.key).to start_with("daily/")
+    expect(uploads.sole).to include(key: result.key)
+  end
+
   it "uploads nothing when the dump fails" do
     database = ActiveRecord::Base.connection_db_config.configuration_hash.merge(database: "rails_x_missing")
 

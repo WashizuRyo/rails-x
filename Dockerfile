@@ -45,6 +45,10 @@ RUN echo "deb [signed-by=/usr/share/keyrings/postgresql.asc] https://apt.postgre
     && apt-get install -y --no-install-recommends postgresql-client-16 \
     && find /var/lib/apt/lists -type f -delete
 
+# Runs the daily backup in the backup role. Unlike cron, it passes on the environment and logs to stdout.
+ADD --chmod=755 --checksum=sha256:24b5a952bd025cb4d49f900b9c68e3d7c525e155296b08457cb9bc6514be2a1d \
+    https://github.com/aptible/supercronic/releases/download/v0.2.52/supercronic-linux-arm64 /usr/local/bin/supercronic
+
 RUN groupadd --system --gid 1000 rails \
     && useradd --uid 1000 --gid 1000 --create-home --shell /bin/bash rails
 

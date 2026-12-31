@@ -182,8 +182,8 @@ aws ssm start-session --region ap-northeast-1 --target "$KAMAL_EC2_INSTANCE_ID" 
 
 DB は `config/deploy.yml` の `accessories` で管理し、アプリのデプロイでは再起動しません。
 データは EC2 の Docker ボリューム `rails-x-db-data` にあります。
-EC2 の作り直しやディスクの故障で、データはすべて消えます。**自動のバックアップはまだない**ため、
-危険なマイグレーションなどの前に、下記の手順で手動で取得します。
+EC2 の作り直しやディスクの故障で、データはすべて消えます。バックアップは毎日 4 時（日本時間）に自動で S3 に保存します。
+失うデータは最大で約 24 時間分です。
 
 パスワードは、Secrets Manager の `rails-x/production` の `POSTGRES_PASSWORD` です。URL に埋め込むため、
 英数字だけにします。DB の作成後にシークレットだけを変えると接続できなくなるので、DB 側も `ALTER ROLE` で変更します。
@@ -203,7 +203,18 @@ bin/kamal dbc                    # psql で接続
 保存先のバケット名は、環境変数 `KAMAL_DATABASE_BACKUP_BUCKET` でコンテナに渡します。GitHub Actions からの
 デプロイでは、GitHub の `production` 環境の同じ名前のシークレットを使います。
 
-「手元からの操作」の接続先を設定し、次のコマンドを実行します。
+毎日 4 時（日本時間）に、Kamal の `backup` ロールのコンテナが自動で取得し、S3 の `daily/` に保存します。
+`backup` ロールは Rails と同じイメージを使い、アプリのデプロイで一緒に更新されます。
+1 回失敗しても、翌日の 4 時にまた実行します。時刻は `config/backup.crontab` で変更できます。
+4 時ちょうどにデプロイすると、実行中のバックアップが中断されることがあります。その日の分は手動で取得します。
+
+実行の結果は、コンテナのログで確認できます。ログはデプロイでコンテナが入れ替わると、古いコンテナに残ります。
+
+```sh
+bin/kamal app logs --roles backup --since 24h
+```
+
+危険なマイグレーションの前などには、手動で取得します。「手元からの操作」の接続先を設定し、次のコマンドを実行します。
 
 ```sh
 bin/kamal backup
@@ -240,7 +251,7 @@ db() {
 
 バックアップを選び、手元にダウンロードします。EC2 には読み取りの権限がないため、`rails-x-admin` を使います。
 ダンプには利用者のメールアドレスなどが含まれるので、作業が終わったら削除します。
-`key` には、一覧に表示された `manual/20270101T000000Z.dump` のようなキーを指定します。
+`key` には、一覧に表示された `daily/20270101T000000Z.dump` のようなキーを指定します。
 
 ```sh
 bucket="rails-x-db-backups-$(aws --profile rails-x-admin sts get-caller-identity --query Account --output text)"
