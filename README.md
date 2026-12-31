@@ -269,7 +269,7 @@ aws --profile rails-x-admin --region ap-northeast-1 cloudwatch describe-alarms \
 
 account_id=$(aws --profile rails-x-admin sts get-caller-identity --query Account --output text)
 aws --profile rails-x-admin --region ap-northeast-1 sns subscribe --protocol email \
-  --topic-arn "arn:aws:sns:ap-northeast-1:$account_id:rails-x-db-backup-alerts" \
+  --topic-arn "arn:aws:sns:ap-northeast-1:${account_id}:rails-x-db-backup-alerts" \
   --notification-endpoint YOUR_EMAIL_ADDRESS
 ```
 
@@ -278,8 +278,8 @@ aws --profile rails-x-admin --region ap-northeast-1 sns subscribe --protocol ema
 アラームのメールが届いたら、「手元からの操作」の接続先を設定して、次の順に確認します。
 
 1. `bin/kamal app details --roles backup` で、コンテナが動いているかを確認します。動いていなければ、`bin/kamal app version --roles web` で `web` のバージョンを、`bin/kamal app containers` で `backup` のコンテナのバージョンを調べ、`bin/kamal app start --roles backup --version <backup のバージョン>` で起動します。`web` と同じバージョンのコンテナを選び、なければ（`web` だけを古いバージョンに戻したとき）最も新しいものを選びます。EC2 に接続できなければ、AWS のコンソールで EC2 の状態を確認します。
-2. `bin/kamal app logs --roles backup --since 48h` で、失敗の原因を確認します。
-3. 原因を直し、`bin/kamal backup` で手動のバックアップを取ります。手動の成功ではアラームは解除されず、次の 4 時の自動バックアップが成功すると解除されます。
+2. `bin/kamal app logs --roles backup --since 48h` で、失敗の原因を確認します。4 時の記録がなければ、デプロイで入れ替わった古いコンテナに残っている場合があります。`bin/kamal app containers` で古い `backup` のコンテナの ID を調べ、`bin/kamal app logs --roles backup --container-id <ID> --since 48h` で確認します。どのコンテナにもなければ、4 時にサーバーかコンテナが止まっていた可能性があります。
+3. 原因を直し、`bin/kamal backup` で手動のバックアップを取ります。`web` だけを古いバージョンに戻しているときは、`--version <backup のバージョン>` を付けます。手動の成功ではアラームは解除されず、次の 4 時の自動バックアップが成功すると解除されます。
 
 #### バックアップからの復元
 
