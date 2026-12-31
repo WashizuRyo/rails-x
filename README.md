@@ -75,7 +75,7 @@ GitHub Actions と EC2 は、次のロールを自動で使います。
 | `rails-x-github-deploy` | **Deploy to production** | ECR へのイメージの公開と取得、`rails-x/production` シークレットの読み取り、Rails EC2 への接続 |
 | `rails-x-github-terraform-plan` | **Terraform** の `plan` | Rails 基盤と ECR、その state の読み取り |
 | `rails-x-github-terraform-apply` | **Terraform** の承認後の `apply` | `rails-x-terraform` ロールと同じ |
-| `rails-x-ec2` | Rails EC2 | ECR からのイメージの取得、Session Manager への接続 |
+| `rails-x-ec2` | Rails EC2 | ECR からのイメージの取得、Session Manager への接続、`no-reply@rails-x.washizu.link` からのメールの送信 |
 
 `rails-x-ec2` は `terraform/rails.tf`、それ以外は `terraform/iam/` で管理します。
 Terraform 用のロールが変更できる IAM は、Rails EC2 用のロールとインスタンスプロファイルだけです。
