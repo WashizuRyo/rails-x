@@ -106,7 +106,8 @@ DB のバックアップ用バケット（`terraform/backup/`）も、Actions �
 - `plan` の結果は誰でも閲覧できます。秘密情報を扱う変数や出力には `sensitive = true` を指定します。
 - アプリのデプロイは Terraform の承認を待ちません。新しいインフラが必要なアプリの変更は、Terraform の適用後に別の PR でマージします。
 
-EC2 を作り直すと、DB のデータはすべて消えます。ID と SSH ホスト鍵も変わるため、次の更新が必要です。
+EC2 を作り直すと、DB のデータはすべて消えます。先に `bin/kamal backup` でバックアップを取り、
+作り直したあとに「バックアップからの復元」の手順で戻します。ID と SSH ホスト鍵も変わるため、次の更新が必要です。
 
 1. `terraform/iam/local/kamal/` と `terraform/iam/github-actions/deploy/` の `ec2_instance_id` を更新し、手元から適用します。
 2. Session Manager で EC2 に接続し、`cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub` でホスト公開鍵を取得します。GitHub の `production` 環境の `KAMAL_EC2_INSTANCE_ID` と `KAMAL_SSH_HOST_KEY` を更新します。
@@ -215,6 +216,149 @@ aws --profile rails-x-admin s3 ls --recursive "s3://rails-x-db-backups-$account_
 - ダンプは `pg_dump` のカスタム形式です。一部のテーブルだけの復元にも使えます。
 - バックアップは 30 日で期限切れになり、その約 7 日後に完全に削除されます。
 - EC2 と `rails-x-kamal` には、バックアップを読み取る権限がありません。ダウンロードには `rails-x-admin` を使います。
+
+#### バックアップからの復元
+
+本番の DB には直接上書きせず、別名の DB `rails_x_restored` に復元し、中身を確認してから使います。
+
+**1. 準備**
+
+「手元からの操作」の接続先を設定し、同じシェルで続けます。`db` は、手元から DB コンテナ内のコマンドを実行する関数です。
+
+```sh
+db() {
+  ssh -o "ProxyCommand=bash .github/scripts/ssm-ssh-proxy %h %p ~/.ssh/id_ed25519.pub" \
+    "ubuntu@$KAMAL_EC2_INSTANCE_ID" docker exec -i rails-x-db "$@"
+}
+```
+
+バックアップを選び、手元にダウンロードします。EC2 には読み取りの権限がないため、`rails-x-admin` を使います。
+ダンプには利用者のメールアドレスなどが含まれるので、作業が終わったら削除します。
+
+```sh
+bucket="rails-x-db-backups-$(aws --profile rails-x-admin sts get-caller-identity --query Account --output text)"
+aws --profile rails-x-admin s3 ls --recursive "s3://$bucket/"
+
+key=YOUR_BACKUP_KEY   # 例: manual/20270101T000000Z.dump
+restore_dir=$(mktemp -d)
+aws --profile rails-x-admin s3 cp "s3://$bucket/$key" "$restore_dir/backup.dump"
+```
+
+**2. 別名の DB に復元する**
+
+EC2 のディスクは 8 GB です。`df` で、復元する DB の分の空きがあることを先に確認します。
+
+```sh
+db df -h /var/lib/postgresql/data
+db createdb -U rails_x --template=template0 rails_x_restored
+db pg_restore -U rails_x -d rails_x_restored --exit-on-error --single-transaction < "$restore_dir/backup.dump"
+db vacuumdb -U rails_x -d rails_x_restored --analyze-only
+```
+
+全テーブルの件数を表示し、本番と見比べます。
+
+```sh
+for database in rails_x_production rails_x_restored; do
+  echo "$database"
+  db psql -U rails_x -d "$database" -At <<'SQL'
+SELECT format('SELECT %L, count(*) FROM %I', tablename, tablename)
+FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename \gexec
+SQL
+done
+```
+
+このあとは、必要に応じて 3 か 4 に進みます。やり直すときや、行を戻し終えたときは、
+`db dropdb -U rails_x rails_x_restored` で復元した DB を削除します。
+
+**3. DB 全体を切り替える**
+
+バックアップより後に書き込まれたデータは、切り替え後の DB には含まれません。
+作業中にデプロイが動くとアプリが再開するため、終わるまで `main` にマージしません。
+
+アプリを止め、DB の名前を入れ替えて、再開します。止めている間、サイトは表示できません。
+
+```sh
+bin/kamal app stop
+db psql -U rails_x -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+BEGIN;
+ALTER DATABASE rails_x_production RENAME TO rails_x_before_restore;
+ALTER DATABASE rails_x_restored RENAME TO rails_x_production;
+COMMIT;
+SQL
+bin/kamal app start
+```
+
+「being accessed by other users」と表示されたら、入れ替えは行われていません。`bin/kamal dbc` や
+`bin/kamal console` などの接続を閉じて、もう一度 `psql` を実行します。
+バックアップのあとに追加されたマイグレーションは、アプリの起動時に実行されます。
+
+取り消すときは、逆に入れ替えます。切り替え後に書き込まれたデータは `rails_x_restored` に残ります。
+
+```sh
+bin/kamal app stop
+db psql -U rails_x -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+BEGIN;
+ALTER DATABASE rails_x_production RENAME TO rails_x_restored;
+ALTER DATABASE rails_x_before_restore RENAME TO rails_x_production;
+COMMIT;
+SQL
+bin/kamal app start
+```
+
+問題がないことを確認できたら、切り替え前の DB を削除します。削除すると取り消せません。
+
+```sh
+db dropdb -U rails_x rails_x_before_restore
+```
+
+**4. 必要な行だけを戻す**
+
+消してしまった行を、復元した DB から本番の DB にコピーします。アプリは止めません。
+`users`、`posts`、`likes` のように、参照される側のテーブルから順に戻します。次は投稿を戻す例です。
+
+```sh
+echo "COPY (SELECT * FROM posts WHERE id IN (1, 2)) TO STDOUT;" |
+  db psql -U rails_x -d rails_x_restored -v ON_ERROR_STOP=1 > "$restore_dir/posts.tsv"
+cat "$restore_dir/posts.tsv"
+
+{ echo "COPY posts FROM STDIN;"; cat "$restore_dir/posts.tsv"; echo '\.'; } |
+  db psql -U rails_x -d rails_x_production -v ON_ERROR_STOP=1
+```
+
+同じ ID の行が本番に残っていると、エラーになり 1 行も戻りません。値だけを戻したいときは、内容を見て `UPDATE` します。
+バックアップのあとに列が変わったテーブルでは、`SELECT` と `COPY posts (...)` の両方に同じ列を並べます。
+
+**5. 後片付け**
+
+```sh
+rm -r -- "$restore_dir"
+```
+
+##### EC2 を作り直したあとの復元
+
+「Terraform の変更」の手順で EC2 を作り直し、`bin/kamal setup` まで終えると、空の DB でアプリが動きます。
+接続先を設定し直してから、上の 1〜3 と 5 を行います。切り替え前の DB は空なので、確認後に削除します。
+
+##### 復元の確認
+
+バックアップが実際に使えることを、手元の PostgreSQL 16 で確認します。PostgreSQL の更新、
+バックアップの処理の変更、大きなマイグレーションなどの節目に行います。
+
+1 の手順でダウンロードしてから実行します。`db` を手元のコンテナ用に置き換えるので、2 と 3 の `db` のコマンドも試せます。
+
+```sh
+docker run -d --name rails-x-restore-test -e POSTGRES_USER=rails_x -e POSTGRES_DB=rails_x_production \
+  -e POSTGRES_HOST_AUTH_METHOD=trust postgres:16
+db() { docker exec -i rails-x-restore-test "$@"; }
+```
+
+全テーブルがあり、件数が妥当なことを確認したら、復元した DB とダンプを削除します。
+
+```sh
+docker rm -fv rails-x-restore-test
+rm -r -- "$restore_dir"
+unset -f db
+```
 
 ## Check
 
