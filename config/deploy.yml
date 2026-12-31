@@ -8,6 +8,10 @@ secrets_path: <%= ENV.fetch("KAMAL_SECRETS_PATH").inspect %>
 servers:
   web:
     - <%= ENV.fetch("KAMAL_EC2_INSTANCE_ID").inspect %>
+  backup:
+    hosts:
+      - <%= ENV.fetch("KAMAL_EC2_INSTANCE_ID").inspect %>
+    cmd: supercronic -passthrough-logs config/backup.crontab
 
 ssh:
   user: ubuntu
@@ -66,7 +70,7 @@ accessories:
 
 aliases:
   # A new container is removed afterwards, along with any temporary file.
-  backup: app exec "bin/rails db:backup"
+  backup: app exec --roles web "bin/rails db:backup"
   console: app exec --interactive --reuse "bin/rails console"
   shell: app exec --interactive --reuse "bash"
   logs: app logs -f
@@ -75,4 +79,5 @@ aliases:
 asset_path: /rails/public/assets
 
 # The default of 5 fills the 8 GB disk that the database shares.
-retain_containers: 2
+# Counts the web and backup containers together, so this keeps two previous versions.
+retain_containers: 4

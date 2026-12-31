@@ -43,6 +43,13 @@ RSpec.describe DatabaseBackup do
     expect(Dir.children(temporary_directory)).to be_empty
   end
 
+  it "stores daily backups separately from manual ones" do
+    result = DatabaseBackup.new(bucket: "backups", kind: "daily", s3:).create!
+
+    expect(result.key).to start_with("daily/")
+    expect(uploads.sole).to include(key: result.key)
+  end
+
   it "uploads nothing when the dump fails" do
     database = ActiveRecord::Base.connection_db_config.configuration_hash.merge(database: "rails_x_missing")
 
@@ -54,13 +61,23 @@ RSpec.describe DatabaseBackup do
   end
 
   it "uploads nothing when the dump is unreadable" do
-    with_pg_dump('for argument; do case "$argument" in --file=*) echo broken > "${argument#--file=}" ;; esac; done') do
+    with_pg_dump("echo broken") do
       expect { DatabaseBackup.new(bucket: "backups", s3:).create! }
         .to raise_error(RuntimeError, /pg_restore/)
         .and output(/pg_restore/).to_stderr_from_any_process
     end
     expect(uploads).to be_empty
     expect(Dir.children(temporary_directory)).to be_empty
+  end
+
+  it "keeps no named file that would remain if the process were killed" do
+    log = File.join(temporary_directory, "log")
+
+    with_pg_dump("ls -A #{temporary_directory} > #{log}; exit 1") do
+      expect { DatabaseBackup.new(bucket: "backups", s3:).create! }.to raise_error(RuntimeError, /pg_dump/)
+    end
+
+    expect(File.readlines(log, chomp: true)).to eq([ "log" ])
   end
 
   it "fails when the upload fails" do
