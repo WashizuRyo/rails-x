@@ -11,7 +11,7 @@ class DatabaseBackup
     @database = database
   end
 
-  # Raises if any step fails, before anything reaches S3.
+  # Raises if any step fails. An unreadable dump never reaches S3.
   def create!
     key = "manual/#{Time.now.utc.strftime("%Y%m%dT%H%M%SZ")}.dump"
 

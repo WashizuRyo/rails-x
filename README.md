@@ -200,7 +200,13 @@ bin/kamal backup
 
 DB 全体のダンプを作り、最後まで読み込めることを確認してから、S3 の `rails-x-db-backups-<AWSアカウントID>` に
 `manual/<UTCの日時>.dump` として保存します。成功すると、保存先とサイズが表示されます。
-途中で失敗すると、コマンドもエラーで終了し、S3 には何も保存されません。
+途中で失敗すると、コマンドもエラーで終了します。ダンプの作成か確認に失敗したときは、S3 には何も保存しません。
+アップロード中の通信エラーでは、エラーになっても保存は済んでいることがあります。次のコマンドで確認できます。
+
+```sh
+account_id=$(aws --profile rails-x-admin sts get-caller-identity --query Account --output text)
+aws --profile rails-x-admin s3 ls --recursive "s3://rails-x-db-backups-$account_id/"
+```
 
 - ダンプは `pg_dump` のカスタム形式です。一部のテーブルだけの復元にも使えます。
 - バックアップは 30 日で期限切れになり、その約 7 日後に完全に削除されます。
