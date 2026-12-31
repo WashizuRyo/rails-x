@@ -4,7 +4,7 @@ Ruby on Rails で作る X クローンの土台です。
 
 ## Requirements
 
-- Ruby 3.4.1
+- Ruby 3.4.13
 - Rails 8.1.4
 - Bundler 2.6 以上
 - PostgreSQL 14 以上
