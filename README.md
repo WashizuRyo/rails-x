@@ -79,6 +79,7 @@ GitHub Actions と EC2 は、次のロールを自動で使います。
 
 `rails-x-ec2` は `terraform/rails.tf`、それ以外は `terraform/iam/` で管理します。
 Terraform 用のロールが変更できる IAM は、Rails EC2 用のロールとインスタンスプロファイルだけです。
+作成できる証明書は `rails-x.washizu.link` 用だけですが、削除とタグの変更は `us-east-1` のすべての証明書が対象です。
 
 ### アプリのデプロイ
 
