@@ -123,6 +123,25 @@ resource "aws_iam_role_policy" "terraform_plan" {
       },
       {
         Effect   = "Allow"
+        Action   = ["ses:GetEmailIdentity", "ses:ListTagsForResource"]
+        Resource = "arn:aws:ses:${local.region}:${var.aws_account_id}:identity/rails-x.washizu.link"
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["route53:ListHostedZones", "route53:ListHostedZonesByName"]
+        Resource = "*"
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "route53:GetHostedZone",
+          "route53:ListResourceRecordSets",
+          "route53:ListTagsForResource",
+        ]
+        Resource = "arn:aws:route53:::hostedzone/*"
+      },
+      {
+        Effect   = "Allow"
         Action   = "s3:ListBucket"
         Resource = local.state_bucket_arn
       },
