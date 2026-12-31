@@ -1,2 +1,3 @@
 # Times are in UTC. This is 4:00 in Japan.
-0 19 * * * bin/rails db:backup:daily
+# supercronic skips a run while the last one is still going, so a stuck backup must end before the next day.
+0 19 * * * timeout --kill-after=1m 1h bin/rails db:backup:daily
