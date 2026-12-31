@@ -7,18 +7,15 @@ script=$(base64 <<'REMOTE' | tr -d '\n'
 set -euo pipefail
 
 # Docker enables IPv6 forwarding, which would otherwise stop the instance from renewing its IPv6 route.
-netplan=/etc/netplan/90-accept-ra.yaml
-if ! sudo test -f "$netplan"; then
-  sudo install -m 600 /dev/stdin "$netplan" <<'YAML'
+sudo install -m 600 /dev/stdin /etc/netplan/90-accept-ra.yaml <<'YAML'
 network:
   version: 2
   ethernets:
     ens5:
       accept-ra: true
 YAML
-  sudo netplan generate
-  sudo networkctl reload
-fi
+sudo netplan generate
+sudo networkctl reload
 
 # Kamal reuses this network. It would create one without IPv6.
 if ! docker network inspect kamal >/dev/null 2>&1; then
