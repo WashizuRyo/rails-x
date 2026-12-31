@@ -173,8 +173,9 @@ aws ssm start-session --region ap-northeast-1 --target "$KAMAL_EC2_INSTANCE_ID" 
 ### 本番の DB
 
 DB は `config/deploy.yml` の `accessories` で管理し、アプリのデプロイでは再起動しません。
-データは EC2 の Docker ボリューム `rails-x-db-data` にあり、**バックアップはありません**。
-EC2 の作り直しやディスクの故障で、データはすべて消えます。
+データは EC2 の Docker ボリューム `rails-x-db-data` にあります。
+EC2 の作り直しやディスクの故障で、データはすべて消えます。**自動のバックアップはまだない**ため、
+危険なマイグレーションなどの前に、下記の手順で手動で取得します。
 
 パスワードは、Secrets Manager の `rails-x/production` の `POSTGRES_PASSWORD` です。URL に埋め込むため、
 英数字だけにします。DB の作成後にシークレットだけを変えると接続できなくなるので、DB 側も `ALTER ROLE` で変更します。
@@ -188,6 +189,22 @@ bin/kamal accessory logs db      # ログの確認
 bin/kamal accessory reboot db    # 設定やイメージの変更の反映（DB が一時停止します）
 bin/kamal dbc                    # psql で接続
 ```
+
+#### バックアップの取得
+
+「手元からの操作」の接続先を設定し、次のコマンドを実行します。
+
+```sh
+bin/kamal backup
+```
+
+DB 全体のダンプを作り、最後まで読み込めることを確認してから、S3 の `rails-x-db-backups-<AWSアカウントID>` に
+`manual/<UTCの日時>.dump` として保存します。成功すると、保存先とサイズが表示されます。
+途中で失敗すると、コマンドもエラーで終了し、S3 には何も保存されません。
+
+- ダンプは `pg_dump` のカスタム形式です。一部のテーブルだけの復元にも使えます。
+- バックアップは 30 日で削除されます。
+- EC2 と `rails-x-kamal` には、バックアップを読み取る権限がありません。ダウンロードには `rails-x-admin` を使います。
 
 ## Check
 

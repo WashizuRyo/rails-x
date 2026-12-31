@@ -93,6 +93,13 @@ GEM
       jmespath (~> 1, >= 1.6.1)
       logger
       rexml (~> 3.4, >= 3.4.2)
+    aws-sdk-kms (1.150.0)
+      aws-sdk-core (~> 3, >= 3.279.0)
+      aws-sigv4 (~> 1.5)
+    aws-sdk-s3 (1.251.0)
+      aws-sdk-core (~> 3, >= 3.279.0)
+      aws-sdk-kms (~> 1)
+      aws-sigv4 (~> 1.5)
     aws-sdk-ses (1.121.0)
       aws-sdk-core (~> 3, >= 3.279.0)
       aws-sigv4 (~> 1.5)
@@ -417,6 +424,7 @@ PLATFORMS
 
 DEPENDENCIES
   aws-actionmailer-ses (~> 1.2)
+  aws-sdk-s3 (~> 1)
   bootsnap
   brakeman
   bundler-audit

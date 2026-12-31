@@ -1,0 +1,53 @@
+require "aws-sdk-s3"
+require "tempfile"
+
+# Saves a dump of the whole database to S3.
+class DatabaseBackup
+  Result = Data.define(:key, :size)
+
+  def initialize(bucket:, s3: default_s3_client, database: ActiveRecord::Base.connection_db_config.configuration_hash)
+    @bucket = bucket
+    @s3 = s3
+    @database = database
+  end
+
+  # Raises if any step fails, before anything reaches S3.
+  def create!
+    key = "manual/#{Time.now.utc.strftime("%Y%m%dT%H%M%SZ")}.dump"
+
+    Tempfile.create([ "database", ".dump" ], binmode: true) do |file|
+      dump_to(file.path)
+      verify(file.path)
+      @s3.put_object(bucket: @bucket, key:, body: file)
+
+      Result.new(key:, size: file.size)
+    end
+  end
+
+  private
+
+  def default_s3_client
+    # The instance can only reach the internet over IPv6.
+    Aws::S3::Client.new(region: "ap-northeast-1", use_dualstack_endpoint: true)
+  end
+
+  def dump_to(path)
+    system(connection_env, "pg_dump", "--format=custom", "--no-password", "--file=#{path}", exception: true)
+  end
+
+  # Listing the contents would miss damaged rows, so convert the whole dump to SQL and discard it.
+  def verify(path)
+    system("pg_restore", "--file=/dev/null", path, exception: true)
+  end
+
+  # Arguments are visible in the process list, so pass the password through the environment.
+  def connection_env
+    {
+      "PGHOST" => @database[:host],
+      "PGPORT" => @database[:port]&.to_s,
+      "PGUSER" => @database[:username],
+      "PGPASSWORD" => @database[:password],
+      "PGDATABASE" => @database[:database]
+    }.compact
+  end
+end

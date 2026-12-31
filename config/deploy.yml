@@ -42,6 +42,9 @@ proxy:
       - 0.0.0.0
 
 env:
+  clear:
+    # The registry host starts with the AWS account ID.
+    DATABASE_BACKUP_BUCKET: rails-x-db-backups-<%= ENV.fetch("KAMAL_ECR_REGISTRY").split(".").first %>
   secret:
     - "SECRET_KEY_BASE:KAMAL_SECRET_KEY_BASE"
     - "DATABASE_URL:KAMAL_DATABASE_URL"
@@ -63,6 +66,8 @@ accessories:
       - rails-x-db-data:/var/lib/postgresql/data
 
 aliases:
+  # A new container is removed afterwards, along with any temporary file.
+  backup: app exec "bin/rails db:backup"
   console: app exec --interactive --reuse "bin/rails console"
   shell: app exec --interactive --reuse "bash"
   logs: app logs -f
