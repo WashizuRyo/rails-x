@@ -109,12 +109,8 @@ EC2 を作り直すと、DB のデータはすべて消えます。ID と SSH �
 
 ### 公開 URL
 
-`https://xxxx.cloudfront.net` の形の URL で公開しています。GitHub Actions のログは誰でも読めるため、
-URL はログに表示しません。次のコマンドで確認します（先に「手元からの操作」の `terraform init` を実行します）。
-
-```sh
-AWS_PROFILE=rails-x-terraform terraform -chdir=terraform output -raw public_url
-```
+<https://rails-x.washizu.link> で公開しています。ドメイン `washizu.link` は Route 53 で購入したもので、
+ホストゾーンは Terraform では管理しません。証明書は ACM が自動で更新します。
 
 - CloudFront がキャッシュするのは `/assets/*` だけです。ログイン中のユーザーごとに内容が変わるため、ページはキャッシュしません。
 - 利用者と CloudFront の間は HTTPS、CloudFront と EC2 の間は VPC 内の HTTP です。
