@@ -254,7 +254,9 @@ aws --profile rails-x-admin s3 cp "s3://$bucket/$key" "$restore_dir/backup.dump"
 **2. 別名の DB に復元する**
 
 EC2 のディスクは 8 GB です。復元中は DB 本体のほかに同じくらいの WAL も書き込まれ、ディスクがいっぱいになると
-本番の DB も止まります。本番の DB のサイズの 2 倍に余裕を加えた空きがあることを、先に確認します。
+本番の DB も止まります。復元する DB のサイズの 2 倍に余裕を加えた空きがあることを、先に確認します。
+サイズは、本番の DB を目安にします。データが大量に消えたあとや、EC2 を作り直して DB が空のときは目安にならないので、
+別のターミナルで「復元の確認」の手順で手元に復元し、`rails_x_restored` のサイズを調べます。
 
 ```sh
 echo "SELECT pg_size_pretty(pg_database_size('rails_x_production'));" | db psql -U rails_x -d postgres -At
@@ -373,7 +375,6 @@ rm -r -- "$restore_dir"
 
 接続先を設定し直してから、上の 1〜3 と 5 を行います。
 
-- 2 で表示される本番の DB のサイズは、空の DB のものです。復元する DB のサイズの目安にはなりません。
 - 3 の `version` には、`bin/kamal setup` で指定したコミット SHA を使います。
 - 切り替え前の DB は、2 の件数の表示で利用者の書き込みがないことを確かめてから削除します。
 
@@ -392,6 +393,12 @@ until db pg_isready -q -h 127.0.0.1 -U rails_x; do sleep 1; done
 ```
 
 続けて 2 のコマンドを実行します。手元の `rails_x_production` は空なので、復元した DB の件数だけが表示されます。
+復元した DB のサイズは、次のコマンドで調べます。
+
+```sh
+echo "SELECT pg_size_pretty(pg_database_size('rails_x_restored'));" | db psql -U rails_x -d postgres -At
+```
+
 **3 のコマンドは、そのまま実行しないでください。** `bin/kamal app stop` で本番のアプリが止まります。
 切り替えも試すときは、`bin/kamal` を除いて `db psql` の部分だけを実行します。
 
