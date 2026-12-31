@@ -149,7 +149,8 @@ AWS_PROFILE=rails-x-terraform terraform -chdir=terraform init \
 KAMAL_EC2_INSTANCE_ID=$(AWS_PROFILE=rails-x-terraform terraform -chdir=terraform output -raw ec2_instance_id) &&
   repository_url=$(AWS_PROFILE=rails-x-terraform terraform -chdir=terraform output -raw ecr_repository_url) &&
   export KAMAL_EC2_INSTANCE_ID KAMAL_ECR_REGISTRY="${repository_url%%/*}" \
-    KAMAL_ECR_REPOSITORY="${repository_url#*/}" AWS_PROFILE=rails-x-kamal
+    KAMAL_ECR_REPOSITORY="${repository_url#*/}" \
+    KAMAL_DATABASE_BACKUP_BUCKET="rails-x-db-backups-$account_id" AWS_PROFILE=rails-x-kamal
 ```
 
 ECR に公開済みのコミット SHA を指定して、再デプロイまたはロールバックします。

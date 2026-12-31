@@ -43,8 +43,7 @@ proxy:
 
 env:
   clear:
-    # The registry host starts with the AWS account ID.
-    DATABASE_BACKUP_BUCKET: rails-x-db-backups-<%= ENV.fetch("KAMAL_ECR_REGISTRY").split(".").first %>
+    DATABASE_BACKUP_BUCKET: <%= ENV.fetch("KAMAL_DATABASE_BACKUP_BUCKET").inspect %>
   secret:
     - "SECRET_KEY_BASE:KAMAL_SECRET_KEY_BASE"
     - "DATABASE_URL:KAMAL_DATABASE_URL"

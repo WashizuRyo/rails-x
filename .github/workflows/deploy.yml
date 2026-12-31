@@ -35,6 +35,7 @@ jobs:
       KAMAL_EC2_INSTANCE_ID: ${{ vars.KAMAL_EC2_INSTANCE_ID }}
       KAMAL_ECR_REGISTRY: ${{ secrets.AWS_ACCOUNT_ID }}.dkr-ecr.ap-northeast-1.on.aws
       KAMAL_ECR_REPOSITORY: ${{ vars.KAMAL_ECR_REPOSITORY }}
+      KAMAL_DATABASE_BACKUP_BUCKET: rails-x-db-backups-${{ secrets.AWS_ACCOUNT_ID }}
       KAMAL_SSH_HOST_KEY: ${{ vars.KAMAL_SSH_HOST_KEY }}
     steps:
       - name: Check that the commit is still at the tip of main
