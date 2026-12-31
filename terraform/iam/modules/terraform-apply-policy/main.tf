@@ -11,8 +11,8 @@ locals {
   ssm_policy_arn   = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
   ec2_boundary_arn = "arn:aws:iam::${var.aws_account_id}:policy/rails-x-ec2-boundary"
 
-  mail_domain       = "rails-x.washizu.link"
-  mail_identity_arn = "arn:aws:ses:${local.region}:${var.aws_account_id}:identity/${local.mail_domain}"
+  app_domain        = "rails-x.washizu.link"
+  mail_identity_arn = "arn:aws:ses:${local.region}:${var.aws_account_id}:identity/${local.app_domain}"
 
   cloudfront_service_role_arn = "arn:aws:iam::${var.aws_account_id}:role/aws-service-role/vpcorigin.cloudfront.amazonaws.com/AWSServiceRoleForCloudFrontVPCOrigin"
 }
@@ -226,13 +226,35 @@ output "json" {
         Condition = {
           "ForAllValues:StringLike" = {
             "route53:ChangeResourceRecordSetsNormalizedRecordNames" = [
-              local.mail_domain,
-              "*.${local.mail_domain}",
+              local.app_domain,
+              "*.${local.app_domain}",
             ]
           }
           # ForAllValues also matches when the key is missing.
           Null = { "route53:ChangeResourceRecordSetsNormalizedRecordNames" = "false" }
         }
+      },
+      {
+        # CloudFront only uses certificates from us-east-1.
+        Effect   = "Allow"
+        Action   = "acm:RequestCertificate"
+        Resource = "*"
+        Condition = {
+          StringEquals                = { "aws:RequestedRegion" = "us-east-1" }
+          "ForAllValues:StringEquals" = { "acm:DomainNames" = [local.app_domain] }
+          Null                        = { "acm:DomainNames" = "false" }
+        }
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "acm:AddTagsToCertificate",
+          "acm:DeleteCertificate",
+          "acm:DescribeCertificate",
+          "acm:ListTagsForCertificate",
+          "acm:RemoveTagsFromCertificate",
+        ]
+        Resource = "arn:aws:acm:us-east-1:${var.aws_account_id}:certificate/*"
       },
     ]
   })
