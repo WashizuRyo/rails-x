@@ -71,6 +71,20 @@ Terraform で作った AWS 環境に、Kamal で Rails をデプロイします�
 ログインは `aws login --profile <プロファイル名>` で行います。`rails-x-terraform` はロールなので、
 `rails-x-terraform-login`（ユーザー `rails-x-terraform`）でログインします。
 
+Terraform は、ロールの `source_profile` に `aws login` のプロファイルを直接指定すると認証に失敗します。
+`~/.aws/config` では、AWS CLI で認証情報を渡す `rails-x-terraform-source` を間に挟みます。
+
+```ini
+[profile rails-x-terraform]
+region = ap-northeast-1
+source_profile = rails-x-terraform-source
+role_arn = arn:aws:iam::<AWSアカウントID>:role/rails-x-terraform
+
+[profile rails-x-terraform-source]
+region = ap-northeast-1
+credential_process = aws configure export-credentials --profile rails-x-terraform-login --format process
+```
+
 GitHub Actions と EC2 は、次のロールを自動で使います。
 
 | ロール | 使う場所 | できること |
