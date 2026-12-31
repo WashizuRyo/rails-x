@@ -110,8 +110,8 @@ EC2 を作り直すと、DB のデータはすべて消えます。バックア�
 アプリを止めてからバックアップを取ります。`main` にマージするとアプリもデプロイされて再開するため、次の順に進めます。
 
 1. 変更を `main` にマージし、**Deploy to production** が終わるまで待ちます。`apply` はまだ承認しません。
-2. `bin/kamal app stop` でアプリを止め、`bin/kamal backup` でバックアップを取ります。作り直しが終わるまで、`main` に何もマージしません。
-3. バックアップの成功を確認してから、`apply` を承認します。
+2. `bin/kamal app version` で動いているバージョンを控えてから、`bin/kamal app stop` でアプリを止め、`bin/kamal backup` でバックアップを取ります。作り直しが終わるまで、`main` に何もマージしません。
+3. バックアップの成功を確認してから、`apply` を承認します。中止するときは `bin/kamal app start --version <控えたバージョン>` で再開します。
 
 DB は、作り直したあとに「バックアップからの復元」の手順で戻します。ID と SSH ホスト鍵も変わるため、次の更新が必要です。
 
@@ -240,22 +240,30 @@ db() {
 
 バックアップを選び、手元にダウンロードします。EC2 には読み取りの権限がないため、`rails-x-admin` を使います。
 ダンプには利用者のメールアドレスなどが含まれるので、作業が終わったら削除します。
+`key` には、一覧に表示された `manual/20270101T000000Z.dump` のようなキーを指定します。
 
 ```sh
 bucket="rails-x-db-backups-$(aws --profile rails-x-admin sts get-caller-identity --query Account --output text)"
 aws --profile rails-x-admin s3 ls --recursive "s3://$bucket/"
 
-key=YOUR_BACKUP_KEY   # 例: manual/20270101T000000Z.dump
+key=YOUR_BACKUP_KEY
 restore_dir=$(mktemp -d)
 aws --profile rails-x-admin s3 cp "s3://$bucket/$key" "$restore_dir/backup.dump"
 ```
 
 **2. 別名の DB に復元する**
 
-EC2 のディスクは 8 GB です。`df` で、復元する DB の分の空きがあることを先に確認します。
+EC2 のディスクは 8 GB です。復元中は DB 本体のほかに同じくらいの WAL も書き込まれ、ディスクがいっぱいになると
+本番の DB も止まります。本番の DB のサイズの 2 倍に余裕を加えた空きがあることを、先に確認します。
 
 ```sh
+echo "SELECT pg_size_pretty(pg_database_size('rails_x_production'));" | db psql -U rails_x -d postgres -At
 db df -h /var/lib/postgresql/data
+```
+
+空きが足りていれば、復元します。
+
+```sh
 db createdb -U rails_x --template=template0 rails_x_restored
 db pg_restore -U rails_x -d rails_x_restored --exit-on-error --single-transaction < "$restore_dir/backup.dump"
 db vacuumdb -U rails_x -d rails_x_restored --analyze-only
@@ -281,12 +289,16 @@ done
 バックアップより後に書き込まれたデータは、切り替え後の DB には含まれません。
 作業中にデプロイが動くとアプリが再開するため、終わるまで `main` にマージしません。
 
-先に、動いているアプリのバージョンを調べます。アプリを止めたあとは調べられません。
+先に、動いているアプリのバージョンを調べ、表示されたコミット SHA を `version` に設定します。
 指定しないと、`bin/kamal app start` は手元のコミットのバージョンを起動しようとして、アプリを再開できないことがあります。
+アプリを止めたあとは何も表示されないので、控えた値を使うか、`bin/kamal app containers` で直前まで動いていたコンテナを探します。
 
 ```sh
 bin/kamal app version
-version=YOUR_RUNNING_VERSION   # 表示されたコミット SHA
+```
+
+```sh
+version=YOUR_RUNNING_VERSION
 ```
 
 アプリを止め、DB の名前を入れ替えて、再開します。止めている間、サイトは表示できません。
@@ -305,7 +317,8 @@ SQL
 `bin/kamal console` などの接続を閉じて、同じコマンドをもう一度実行します。中止するときは `bin/kamal app start --version "$version"` で再開します。
 バックアップのあとに追加されたマイグレーションは、アプリの起動時に実行されます。
 
-取り消すときは、逆に入れ替えます。`version` には、上と同じ値を使います。
+取り消すときは、逆に入れ替えます。切り替え後にデプロイしていると動いているバージョンが変わっているので、
+先に `bin/kamal app version` で調べ、`version` を設定し直します。
 切り替え後に書き込まれたデータは `rails_x_restored` に残ります。
 
 ```sh
@@ -349,8 +362,14 @@ rm -r -- "$restore_dir"
 
 ##### EC2 を作り直したあとの復元
 
-「Terraform の変更」の手順で EC2 を作り直し、`bin/kamal setup` まで終えると、空の DB でアプリが動きます。
-接続先を設定し直してから、上の 1〜3 と 5 を行います。切り替え前の DB は空なので、確認後に削除します。
+「Terraform の変更」の手順で EC2 を作り直し、`bin/kamal setup` まで終えると、空の DB でアプリが公開されます。
+復元の前に書き込まれないように、すぐに `bin/kamal app stop` で止めます。
+
+接続先を設定し直してから、上の 1〜3 と 5 を行います。
+
+- 2 で表示される本番の DB のサイズは、空の DB のものです。復元する DB のサイズの目安にはなりません。
+- 3 の `version` には、`bin/kamal setup` で指定したコミット SHA を使います。
+- 切り替え前の DB は、2 の件数の表示で利用者の書き込みがないことを確かめてから削除します。
 
 ##### 復元の確認
 
