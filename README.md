@@ -195,7 +195,12 @@ RuboCopはRubyファイルとERBテンプレート内のRubyコードを検査�
 bin/rails zeitwerk:check
 bin/rubocop
 bundle exec rspec
+bin/bundler-audit check --update
+bin/brakeman
 ```
+
+`bundler-audit` は gem の既知の脆弱性を、`brakeman` はコードの危険な書き方と Ruby の重大な脆弱性を検査します。
+`brakeman` の誤検知は、理由を付けて `config/brakeman.ignore` に追加します。
 
 ワークフローの `uses:` を変更したときは `gh actions-lock` を実行し、更新された
 `.github/workflows/actions.lock` も同じ変更に含めます。

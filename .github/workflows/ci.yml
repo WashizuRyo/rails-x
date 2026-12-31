@@ -65,3 +65,9 @@ jobs:
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/rails_x_test
           # RAILS_MASTER_KEY: ${{ secrets.RAILS_MASTER_KEY }}
         run: bundle exec rspec
+
+      - name: Scan gems for known vulnerabilities
+        run: bin/bundler-audit check --update
+
+      - name: Scan code and the Ruby version for vulnerabilities
+        run: bin/brakeman --quiet --no-pager

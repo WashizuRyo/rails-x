@@ -1,0 +1,28 @@
+{
+  "ignored_warnings": [
+    {
+      "warning_type": "SQL Injection",
+      "warning_code": 0,
+      "fingerprint": "af05811d749d6df78537ad06cecf5689a4e00087bd7c6775e5244c118b83165b",
+      "check_name": "SQL",
+      "message": "Possible SQL injection",
+      "file": "app/models/timeline_feed.rb",
+      "line": 16,
+      "link": "https://brakemanscanner.org/docs/warning_types/sql_injection/",
+      "code": "Post.joins(\"INNER JOIN (#{events_sql}) events ON events.post_id = posts.id\")",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "TimelineFeed",
+        "method": "entries"
+      },
+      "user_input": "events_sql",
+      "confidence": "Medium",
+      "cwe_id": [
+        89
+      ],
+      "note": "events_sql is built by Active Record with to_sql, so user input is already quoted."
+    }
+  ],
+  "brakeman_version": "8.1.1"
+}
