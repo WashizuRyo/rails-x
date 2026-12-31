@@ -149,7 +149,8 @@ AWS_PROFILE=rails-x-terraform terraform -chdir=terraform init \
 KAMAL_EC2_INSTANCE_ID=$(AWS_PROFILE=rails-x-terraform terraform -chdir=terraform output -raw ec2_instance_id) &&
   repository_url=$(AWS_PROFILE=rails-x-terraform terraform -chdir=terraform output -raw ecr_repository_url) &&
   export KAMAL_EC2_INSTANCE_ID KAMAL_ECR_REGISTRY="${repository_url%%/*}" \
-    KAMAL_ECR_REPOSITORY="${repository_url#*/}" AWS_PROFILE=rails-x-kamal
+    KAMAL_ECR_REPOSITORY="${repository_url#*/}" \
+    KAMAL_DATABASE_BACKUP_BUCKET="rails-x-db-backups-$account_id" AWS_PROFILE=rails-x-kamal
 ```
 
 ECR に公開済みのコミット SHA を指定して、再デプロイまたはロールバックします。
@@ -173,8 +174,9 @@ aws ssm start-session --region ap-northeast-1 --target "$KAMAL_EC2_INSTANCE_ID" 
 ### 本番の DB
 
 DB は `config/deploy.yml` の `accessories` で管理し、アプリのデプロイでは再起動しません。
-データは EC2 の Docker ボリューム `rails-x-db-data` にあり、**バックアップはありません**。
-EC2 の作り直しやディスクの故障で、データはすべて消えます。
+データは EC2 の Docker ボリューム `rails-x-db-data` にあります。
+EC2 の作り直しやディスクの故障で、データはすべて消えます。**自動のバックアップはまだない**ため、
+危険なマイグレーションなどの前に、下記の手順で手動で取得します。
 
 パスワードは、Secrets Manager の `rails-x/production` の `POSTGRES_PASSWORD` です。URL に埋め込むため、
 英数字だけにします。DB の作成後にシークレットだけを変えると接続できなくなるので、DB 側も `ALTER ROLE` で変更します。
@@ -188,6 +190,31 @@ bin/kamal accessory logs db      # ログの確認
 bin/kamal accessory reboot db    # 設定やイメージの変更の反映（DB が一時停止します）
 bin/kamal dbc                    # psql で接続
 ```
+
+#### バックアップの取得
+
+保存先のバケット名は、環境変数 `KAMAL_DATABASE_BACKUP_BUCKET` でコンテナに渡します。GitHub Actions からの
+デプロイでは、GitHub の `production` 環境の同じ名前のシークレットを使います。
+
+「手元からの操作」の接続先を設定し、次のコマンドを実行します。
+
+```sh
+bin/kamal backup
+```
+
+DB 全体のダンプを作り、最後まで読み込めることを確認してから、S3 の `rails-x-db-backups-<AWSアカウントID>` に
+`manual/<UTCの日時>.dump` として保存します。成功すると、保存先とサイズが表示されます。
+途中で失敗すると、コマンドもエラーで終了します。ダンプの作成か確認に失敗したときは、S3 には何も保存しません。
+アップロード中の通信エラーでは、エラーになっても保存は済んでいることがあります。次のコマンドで確認できます。
+
+```sh
+account_id=$(aws --profile rails-x-admin sts get-caller-identity --query Account --output text)
+aws --profile rails-x-admin s3 ls --recursive "s3://rails-x-db-backups-$account_id/"
+```
+
+- ダンプは `pg_dump` のカスタム形式です。一部のテーブルだけの復元にも使えます。
+- バックアップは 30 日で期限切れになり、その約 7 日後に完全に削除されます。
+- EC2 と `rails-x-kamal` には、バックアップを読み取る権限がありません。ダウンロードには `rails-x-admin` を使います。
 
 ## Check
 

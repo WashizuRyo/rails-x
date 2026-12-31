@@ -36,6 +36,15 @@ FROM base AS runtime
 
 LABEL service=rails_x
 
+# Debian 12 only has PostgreSQL 15, whose pg_dump cannot dump the PostgreSQL 16 server.
+ADD --chmod=644 --checksum=sha256:0144068502a1eddd2a0280ede10ef607d1ec592ce819940991203941564e8e76 \
+    https://www.postgresql.org/media/keys/ACCC4CF8.asc /usr/share/keyrings/postgresql.asc
+RUN echo "deb [signed-by=/usr/share/keyrings/postgresql.asc] https://apt.postgresql.org/pub/repos/apt bookworm-pgdg main" \
+      > /etc/apt/sources.list.d/postgresql.list \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends postgresql-client-16 \
+    && find /var/lib/apt/lists -type f -delete
+
 RUN groupadd --system --gid 1000 rails \
     && useradd --uid 1000 --gid 1000 --create-home --shell /bin/bash rails
 

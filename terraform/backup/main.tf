@@ -20,7 +20,7 @@ provider "aws" {
 }
 
 locals {
-  # The EC2 role, its permissions boundary, and config/deploy.yml also use this name.
+  # The EC2 role, its permissions boundary, the KAMAL_DATABASE_BACKUP_BUCKET secret, and README.md also use this name.
   bucket_name = "rails-x-db-backups-${var.aws_account_id}"
   bucket_arn  = "arn:aws:s3:::${local.bucket_name}"
 }

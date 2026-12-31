@@ -42,6 +42,8 @@ proxy:
       - 0.0.0.0
 
 env:
+  clear:
+    DATABASE_BACKUP_BUCKET: <%= ENV.fetch("KAMAL_DATABASE_BACKUP_BUCKET").inspect %>
   secret:
     - "SECRET_KEY_BASE:KAMAL_SECRET_KEY_BASE"
     - "DATABASE_URL:KAMAL_DATABASE_URL"
@@ -63,6 +65,8 @@ accessories:
       - rails-x-db-data:/var/lib/postgresql/data
 
 aliases:
+  # A new container is removed afterwards, along with any temporary file.
+  backup: app exec "bin/rails db:backup"
   console: app exec --interactive --reuse "bin/rails console"
   shell: app exec --interactive --reuse "bash"
   logs: app logs -f
