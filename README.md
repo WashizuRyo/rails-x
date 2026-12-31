@@ -110,6 +110,9 @@ EC2 を作り直すと、DB のデータはすべて消えます。ID と SSH �
 2. Session Manager で EC2 に接続し、`cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub` でホスト公開鍵を取得します。GitHub の `production` 環境の `KAMAL_EC2_INSTANCE_ID` と `KAMAL_SSH_HOST_KEY` を更新します。
 3. 下記の接続先を設定し、`bin/kamal setup --skip-push --version <公開済みのコミットSHA>` を実行します。
 
+EC2 から外部への通信は IPv6 だけです。コンテナからも SES に接続できるように、`bin/kamal setup` の途中で
+`.kamal/hooks/docker-setup` が IPv6 対応の Docker ネットワークを作ります。
+
 ### 公開 URL
 
 <https://rails-x.washizu.link> で公開しています。ドメイン `washizu.link` は Route 53 で購入したもので、

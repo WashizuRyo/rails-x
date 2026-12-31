@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# `kamal setup` runs this after installing Docker and before starting any container.
+# The instance can only reach the internet over IPv6, so containers need an IPv6 network to call Amazon SES.
+set -euo pipefail
+
+script=$(base64 <<'REMOTE' | tr -d '\n'
+set -euo pipefail
+
+# Docker enables IPv6 forwarding, which would otherwise stop the instance from renewing its IPv6 route.
+netplan=/etc/netplan/90-accept-ra.yaml
+if ! sudo test -f "$netplan"; then
+  sudo install -m 600 /dev/stdin "$netplan" <<'YAML'
+network:
+  version: 2
+  ethernets:
+    ens5:
+      accept-ra: true
+YAML
+  sudo netplan generate
+  sudo networkctl reload
+fi
+
+# Kamal reuses this network. It would create one without IPv6.
+if ! docker network inspect kamal >/dev/null 2>&1; then
+  docker network create --ipv6 kamal >/dev/null
+elif [[ $(docker network inspect kamal --format '{{.EnableIPv6}}') != true ]]; then
+  echo "The kamal network exists without IPv6. Recreate it with: docker network create --ipv6 kamal" >&2
+  exit 1
+fi
+echo "The kamal network supports IPv6"
+REMOTE
+)
+
+bin/kamal server exec "echo $script | base64 -d | bash"
