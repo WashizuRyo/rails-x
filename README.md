@@ -209,7 +209,7 @@ aws --profile rails-x-admin s3 ls --recursive "s3://rails-x-db-backups-$account_
 ```
 
 - ダンプは `pg_dump` のカスタム形式です。一部のテーブルだけの復元にも使えます。
-- バックアップは 30 日で期限切れになり、その約 30 日後に完全に削除されます。
+- バックアップは 30 日で期限切れになり、その約 7 日後に完全に削除されます。
 - EC2 と `rails-x-kamal` には、バックアップを読み取る権限がありません。ダウンロードには `rails-x-admin` を使います。
 
 ## Check
