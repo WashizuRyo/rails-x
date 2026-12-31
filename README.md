@@ -260,20 +260,22 @@ aws --profile rails-x-admin s3 ls --recursive "s3://rails-x-db-backups-$account_
 `rails-x-db-daily-backup-missing` が SNS からメールを送ります。処理の失敗だけでなく、サーバーの停止や設定漏れにも気づけます。
 手動のバックアップは記録しません。次に成功すると、解除のメールが届きます。
 
-通知先は、自動バックアップの成功が記録され、アラームが `OK` になってから登録します。
-このリポジトリは公開されているため、メールアドレスはコードに書きません。
+監視とメールの通知先は、バケットと一緒に手元から適用します。このリポジトリは公開されているため、
+メールアドレスはコードに書かず、適用のたびに `alert_email` で渡します。渡し忘れると入力を求められ、通知先が消えることはありません。
 
 ```sh
-aws --profile rails-x-admin --region ap-northeast-1 cloudwatch describe-alarms \
-  --alarm-names rails-x-db-daily-backup-missing --query 'MetricAlarms[0].StateValue' --output text
-
 account_id=$(aws --profile rails-x-admin sts get-caller-identity --query Account --output text)
-aws --profile rails-x-admin --region ap-northeast-1 sns subscribe --protocol email \
-  --topic-arn "arn:aws:sns:ap-northeast-1:${account_id}:rails-x-db-backup-alerts" \
-  --notification-endpoint YOUR_EMAIL_ADDRESS
+AWS_PROFILE=rails-x-admin terraform -chdir=terraform/backup init \
+  -backend-config="bucket=rails-x-tfstate-$account_id"
+AWS_PROFILE=rails-x-admin terraform -chdir=terraform/backup apply \
+  -var="aws_account_id=$account_id" -var="alert_email=YOUR_EMAIL_ADDRESS"
 ```
 
-届いた確認メールのリンクを開くと、登録が完了します。
+初回とアドレスの変更時は、AWS から確認メールが届きます。48 時間以内にリンクを開くと、登録が完了します。
+期限が切れたら、もう一度適用すると新しい確認メールが届きます。
+
+最初の自動バックアップの成功が記録されるまで、アラームは警告状態です。その間に警告のメールが 1 通届くことがありますが、
+最初の成功が記録されると解除のメールが届きます。
 
 アラームのメールが届いたら、「手元からの操作」の接続先を設定して、次の順に確認します。
 

@@ -1,6 +1,25 @@
-# Email addresses are subscribed by hand, because this repository and its plans are public.
+# This repository is public, so pass the address when applying instead of writing it here.
+# Without a default, forgetting it stops the apply instead of removing the subscription.
+variable "alert_email" {
+  type        = string
+  description = "Email address that receives the backup alerts."
+  sensitive   = true
+
+  validation {
+    condition     = can(regex("^[^@\\s]+@[^@\\s]+$", var.alert_email))
+    error_message = "Set alert_email to an email address."
+  }
+}
+
 resource "aws_sns_topic" "backup_alerts" {
   name = "rails-x-db-backup-alerts"
+}
+
+# AWS sends no alerts until the recipient opens the link in its confirmation email.
+resource "aws_sns_topic_subscription" "backup_alerts_email" {
+  topic_arn = aws_sns_topic.backup_alerts.arn
+  protocol  = "email"
+  endpoint  = var.alert_email
 }
 
 # Catches a stopped server or a missing schedule as well as a failed backup.
