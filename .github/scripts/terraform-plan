@@ -42,9 +42,11 @@ for config in ecr:terraform/bootstrap/ecr rails:terraform; do
 
   terraform -chdir="$directory" show -no-color "$plan" > "$plan_dir/$name.txt"
   {
-    printf '```text\n'
+    printf '```diff\n'
+    # GitHub colors a diff line only when it starts with the symbol, and uses ! instead of ~ for changes.
     # A step summary is limited to 1 MiB in total.
-    head -c 400000 "$plan_dir/$name.txt"
+    head -c 400000 "$plan_dir/$name.txt" |
+      sed -E -e 's/^( *)(-\/\+|[-+~]) /\2\1 /' -e 's/^( *\+\/- )/!\1/' -e 's/^~/!/'
     printf '\n```\n\n'
   } >> "$report"
 done
