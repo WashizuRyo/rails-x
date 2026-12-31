@@ -64,7 +64,7 @@ Terraform で作った AWS 環境に、Kamal で Rails をデプロイします�
 
 | AWS プロファイル | IAM | 用途 | できること |
 | --- | --- | --- | --- |
-| `rails-x-admin` | ユーザー `rails-x-admin` | IAM、state バケット、バックアップ用バケットの変更 | すべての操作。MFA が必須 |
+| `rails-x-admin` | ユーザー `rails-x-admin` | IAM、state バケット、バックアップ用バケットと監視の変更 | すべての操作。MFA が必須 |
 | `rails-x-terraform` | ロール `rails-x-terraform` | 手元からの Terraform の実行 | Rails 基盤と ECR、SES の送信ドメイン、`rails-x.washizu.link` の証明書と、そのドメイン以下の DNS レコードの作成・変更・削除、その state の読み書き。MFA が必須 |
 | `rails-x-kamal` | ユーザー `rails-x-kamal` | 手元からのデプロイ | ECR へのイメージの公開と取得、`rails-x/production` シークレットの管理、Rails EC2 への接続。MFA が必須 |
 
@@ -92,7 +92,7 @@ GitHub Actions と EC2 は、次のロールを自動で使います。
 | `rails-x-github-deploy` | **Deploy to production** | ECR へのイメージの公開と取得、`rails-x/production` シークレットの読み取り、Rails EC2 への接続 |
 | `rails-x-github-terraform-plan` | **Terraform** の `plan` | Rails 基盤と ECR、SES、DNS、証明書、その state の読み取り |
 | `rails-x-github-terraform-apply` | **Terraform** の承認後の `apply` | `rails-x-terraform` ロールと同じ |
-| `rails-x-ec2` | Rails EC2 | ECR からのイメージの取得、Session Manager への接続、`no-reply@rails-x.washizu.link` からのメールの送信、DB のバックアップの追加（読み取りと削除は不可） |
+| `rails-x-ec2` | Rails EC2 | ECR からのイメージの取得、Session Manager への接続、`no-reply@rails-x.washizu.link` からのメールの送信、DB のバックアップの追加（読み取りと削除は不可）、バックアップの成功の記録 |
 
 `rails-x-ec2` は `terraform/rails.tf`、それ以外は `terraform/iam/` で管理します。
 Terraform 用のロールが変更できる IAM は、Rails EC2 用のロールとインスタンスプロファイルだけです。
@@ -108,7 +108,7 @@ ECR に公開し、EC2 にデプロイします。`main` が先へ進んでい�
 
 Rails 基盤（`terraform/`）と ECR（`terraform/bootstrap/ecr/`）は、**Terraform** ワークフローで適用します。
 IAM と state バケットは、Actions が自分の権限を変更できないように、手元から `rails-x-admin` で適用します。
-DB のバックアップ用バケット（`terraform/backup/`）も、Actions がバックアップを消せないように、同じ方法で適用します。
+DB のバックアップ用バケットと監視（`terraform/backup/`）も、Actions がバックアップを消したり監視を止めたりできないように、同じ方法で適用します。
 
 1. PR で `plan` が動くので、Summary で差分を確認します。
 2. `main` にマージすると再び `plan` が動き、差分があれば承認待ちになります。
@@ -253,6 +253,33 @@ aws --profile rails-x-admin s3 ls --recursive "s3://rails-x-db-backups-$account_
 - ダンプは `pg_dump` のカスタム形式です。一部のテーブルだけの復元にも使えます。
 - バックアップは 30 日で期限切れになり、その約 7 日後に完全に削除されます。
 - EC2 と `rails-x-kamal` には、バックアップを読み取る権限がありません。ダウンロードには `rails-x-admin` を使います。
+
+#### バックアップの監視
+
+毎日の自動バックアップの成功が約 26 時間記録されないと、CloudWatch のアラーム
+`rails-x-db-daily-backup-missing` が SNS からメールを送ります。処理の失敗だけでなく、サーバーの停止や設定漏れにも気づけます。
+手動のバックアップは記録しません。次に成功すると、解除のメールが届きます。
+
+通知先は、自動バックアップの成功が記録され、アラームが `OK` になってから登録します。
+このリポジトリは公開されているため、メールアドレスはコードに書きません。
+
+```sh
+aws --profile rails-x-admin --region ap-northeast-1 cloudwatch describe-alarms \
+  --alarm-names rails-x-db-daily-backup-missing --query 'MetricAlarms[0].StateValue' --output text
+
+account_id=$(aws --profile rails-x-admin sts get-caller-identity --query Account --output text)
+aws --profile rails-x-admin --region ap-northeast-1 sns subscribe --protocol email \
+  --topic-arn "arn:aws:sns:ap-northeast-1:$account_id:rails-x-db-backup-alerts" \
+  --notification-endpoint YOUR_EMAIL_ADDRESS
+```
+
+届いた確認メールのリンクを開くと、登録が完了します。
+
+アラームのメールが届いたら、「手元からの操作」の接続先を設定して、次の順に確認します。
+
+1. `bin/kamal app details --roles backup` で、コンテナが動いているかを確認します。動いていなければ `bin/kamal app start --roles backup` で起動します。EC2 に接続できなければ、AWS のコンソールで EC2 の状態を確認します。
+2. `bin/kamal app logs --roles backup --since 48h` で、失敗の原因を確認します。
+3. 原因を直し、`bin/kamal backup` で手動のバックアップを取ります。手動の成功ではアラームは解除されず、次の 4 時の自動バックアップが成功すると解除されます。
 
 #### バックアップからの復元
 

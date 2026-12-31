@@ -61,11 +61,22 @@ data "aws_iam_policy_document" "ec2_boundary" {
     actions   = ["s3:PutObject"]
     resources = ["arn:aws:s3:::rails-x-db-backups-${var.aws_account_id}/*"]
   }
+
+  statement {
+    actions   = ["cloudwatch:PutMetricData"]
+    resources = ["*"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "cloudwatch:namespace"
+      values   = ["RailsX/DatabaseBackup"]
+    }
+  }
 }
 
 resource "aws_iam_policy" "ec2_boundary" {
   name = "rails-x-ec2-boundary"
-  # Changing the description would replace the policy while the EC2 role uses it, so it omits SES and S3.
+  # Changing the description would replace the policy while the EC2 role uses it, so it omits SES, S3, and CloudWatch.
   description = "Limits the Rails X EC2 role to Systems Manager and ECR pull access."
   policy      = data.aws_iam_policy_document.ec2_boundary.json
 }
