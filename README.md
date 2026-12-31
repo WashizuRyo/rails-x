@@ -278,31 +278,29 @@ done
 アプリを止め、DB の名前を入れ替えて、再開します。止めている間、サイトは表示できません。
 
 ```sh
-bin/kamal app stop
-db psql -U rails_x -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+bin/kamal app stop &&
+  db psql -U rails_x -d postgres -v ON_ERROR_STOP=1 <<'SQL' && bin/kamal app start
 BEGIN;
 ALTER DATABASE rails_x_production RENAME TO rails_x_before_restore;
 ALTER DATABASE rails_x_restored RENAME TO rails_x_production;
 COMMIT;
 SQL
-bin/kamal app start
 ```
 
-「being accessed by other users」と表示されたら、入れ替えは行われていません。`bin/kamal dbc` や
-`bin/kamal console` などの接続を閉じて、もう一度 `psql` を実行します。
+「being accessed by other users」と表示されたら、入れ替えは行われず、アプリは止まったままです。`bin/kamal dbc` や
+`bin/kamal console` などの接続を閉じて、同じコマンドをもう一度実行します。中止するときは `bin/kamal app start` で再開します。
 バックアップのあとに追加されたマイグレーションは、アプリの起動時に実行されます。
 
 取り消すときは、逆に入れ替えます。切り替え後に書き込まれたデータは `rails_x_restored` に残ります。
 
 ```sh
-bin/kamal app stop
-db psql -U rails_x -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+bin/kamal app stop &&
+  db psql -U rails_x -d postgres -v ON_ERROR_STOP=1 <<'SQL' && bin/kamal app start
 BEGIN;
 ALTER DATABASE rails_x_production RENAME TO rails_x_restored;
 ALTER DATABASE rails_x_before_restore RENAME TO rails_x_production;
 COMMIT;
 SQL
-bin/kamal app start
 ```
 
 問題がないことを確認できたら、切り替え前の DB を削除します。削除すると取り消せません。
@@ -347,9 +345,10 @@ rm -r -- "$restore_dir"
 1 の手順でダウンロードしてから実行します。`db` を手元のコンテナ用に置き換えるので、2 と 3 の `db` のコマンドも試せます。
 
 ```sh
-docker run -d --name rails-x-restore-test -e POSTGRES_USER=rails_x -e POSTGRES_DB=rails_x_production \
+docker run -d --name rails-x-restore-test --network none -e POSTGRES_USER=rails_x -e POSTGRES_DB=rails_x_production \
   -e POSTGRES_HOST_AUTH_METHOD=trust postgres:16
 db() { docker exec -i rails-x-restore-test "$@"; }
+until db pg_isready -q -h 127.0.0.1 -U rails_x; do sleep 1; done
 ```
 
 全テーブルがあり、件数が妥当なことを確認したら、復元した DB とダンプを削除します。
