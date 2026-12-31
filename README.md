@@ -169,6 +169,9 @@ bin/kamal deploy --skip-push --version "$version"
 bin/kamal rollback "$version"
 ```
 
+日次バックアップを追加する前のバージョンに戻すときは、どちらのコマンドにも `--roles web` を付けます。
+そのイメージでは `backup` ロールを起動できず、付けないと失敗します。`backup` ロールは今のバージョンのまま動き続けます。
+
 起動を確認するときは、ポートフォワードを開いたまま、別のターミナルで
 `curl -i http://127.0.0.1:3000/up` を実行します。
 
