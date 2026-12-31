@@ -189,7 +189,7 @@ aws ssm start-session --region ap-northeast-1 --target "$KAMAL_EC2_INSTANCE_ID" 
 DB は `config/deploy.yml` の `accessories` で管理し、アプリのデプロイでは再起動しません。
 データは EC2 の Docker ボリューム `rails-x-db-data` にあります。
 EC2 の作り直しやディスクの故障で、データはすべて消えます。バックアップは毎日 4 時（日本時間）に自動で S3 に保存します。
-失うデータは最大で約 24 時間分です。
+毎日成功していれば、失うデータは最大で約 24 時間分です。失敗が続くと、最後に成功したバックアップより後のデータをすべて失います。
 
 パスワードは、Secrets Manager の `rails-x/production` の `POSTGRES_PASSWORD` です。URL に埋め込むため、
 英数字だけにします。DB の作成後にシークレットだけを変えると接続できなくなるので、DB 側も `ALTER ROLE` で変更します。
