@@ -53,8 +53,14 @@ group :development, :test do
 end
 
 group :development do
+  # Preview sent emails in the browser instead of delivering them
+  gem "letter_opener_web", "~> 3.0"
+
   # Use console on exceptions pages [https://github.com/rails/web-console]
   gem "web-console"
 end
 
 gem "devise", "~> 5.0"
+
+# Send emails with Amazon SES
+gem "aws-actionmailer-ses", "~> 1.2"

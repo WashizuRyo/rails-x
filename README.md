@@ -41,6 +41,8 @@ bin/dev
 Portless を使わずに起動する場合は、`bin/rails server` を実行して
 <http://localhost:3000> を開いてください。
 
+開発環境では、メールは実際には送信されません。送信したメールは `/letter_opener` で確認できます。
+
 ## AWS へのデプロイ
 
 Terraform で作った AWS 環境に、Kamal で Rails をデプロイします。
@@ -118,6 +120,15 @@ EC2 を作り直すと、DB のデータはすべて消えます。ID と SSH �
 - アクセスできるのは日本からだけです。`terraform/cloudfront.tf` の `geo_restriction` で変更できます。
 - 公開を止めるときは、`terraform/cloudfront.tf` のディストリビューションの `enabled` を `false` にして適用します。
 - `config/deploy.yml` の `proxy.run` の変更は、通常のデプロイでは反映されません。「手元からの操作」の接続先を設定し、`bin/kamal proxy reboot` を実行します（数秒ほど停止します）。
+
+### メールの送信
+
+パスワード再設定メールを、Amazon SES から `no-reply@rails-x.washizu.link` で送ります。
+認証には EC2 のロールを使うため、SES 用のパスワードはありません。
+
+メール内のリンクは `https://rails-x.washizu.link` を使います。
+
+SES の送信先の制限を解除するまでは、SES に登録したアドレスにしか送れません。
 
 ### 手元からの操作
 
