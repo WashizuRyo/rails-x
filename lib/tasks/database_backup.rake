@@ -11,6 +11,10 @@ namespace :db do
 
   namespace :backup do
     desc "Save the scheduled daily dump of the whole database to S3"
-    task(daily: :environment) { save_backup.call("daily") }
+    task daily: :environment do
+      save_backup.call("daily")
+      # An alarm emails us when this record stops, so send it only after the backup is in S3.
+      DatabaseBackupMetric.new.record_daily_success
+    end
   end
 end
