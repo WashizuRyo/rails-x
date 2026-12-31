@@ -129,8 +129,7 @@ AWS_PROFILE=rails-x-terraform terraform -chdir=terraform output -raw public_url
 パスワード再設定メールを、Amazon SES から `no-reply@rails-x.washizu.link` で送ります。
 認証には EC2 のロールを使うため、SES 用のパスワードはありません。
 
-メール内のリンクのホスト名は、Secrets Manager の `rails-x/production` の `APP_HOST` です。公開 URL から
-`https://` を除いた値を設定します。未設定の場合、デプロイは失敗します。
+メール内のリンクは `https://rails-x.washizu.link` を使います。
 
 SES の送信先の制限を解除するまでは、SES に登録したアドレスにしか送れません。
 

@@ -45,8 +45,6 @@ env:
   secret:
     - "SECRET_KEY_BASE:KAMAL_SECRET_KEY_BASE"
     - "DATABASE_URL:KAMAL_DATABASE_URL"
-    # Not sensitive for Rails, but the repository is public and the URL is not.
-    - "APP_HOST:KAMAL_APP_HOST"
 
 accessories:
   db:

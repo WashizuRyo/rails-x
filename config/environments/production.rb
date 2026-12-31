@@ -54,7 +54,7 @@ Rails.application.configure do
   # config.action_mailer.raise_delivery_errors = false
 
   # Set host to be used by links generated in mailer templates.
-  config.action_mailer.default_url_options = { host: ENV["APP_HOST"], protocol: "https" }
+  config.action_mailer.default_url_options = { host: "rails-x.washizu.link", protocol: "https" }
 
   # Send emails with Amazon SES, using the EC2 instance role for credentials.
   config.action_mailer.delivery_method = :ses_v2
