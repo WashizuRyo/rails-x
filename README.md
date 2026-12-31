@@ -342,7 +342,7 @@ rm -r -- "$restore_dir"
 バックアップが実際に使えることを、手元の PostgreSQL 16 で確認します。PostgreSQL の更新、
 バックアップの処理の変更、大きなマイグレーションなどの節目に行います。
 
-1 の手順でダウンロードしてから実行します。`db` を手元のコンテナ用に置き換えるので、2 と 3 の `db` のコマンドも試せます。
+1 の手順でダウンロードしてから、手元のコンテナを起動し、`db` をそのコンテナ用に置き換えます。
 
 ```sh
 docker run -d --name rails-x-restore-test --network none -e POSTGRES_USER=rails_x -e POSTGRES_DB=rails_x_production \
@@ -350,6 +350,10 @@ docker run -d --name rails-x-restore-test --network none -e POSTGRES_USER=rails_
 db() { docker exec -i rails-x-restore-test "$@"; }
 until db pg_isready -q -h 127.0.0.1 -U rails_x; do sleep 1; done
 ```
+
+続けて 2 のコマンドを実行します。手元の `rails_x_production` は空なので、復元した DB の件数だけが表示されます。
+**3 のコマンドは、そのまま実行しないでください。** `bin/kamal app stop` で本番のアプリが止まります。
+切り替えも試すときは、`bin/kamal` を除いて `db psql` の部分だけを実行します。
 
 全テーブルがあり、件数が妥当なことを確認したら、復元した DB とダンプを削除します。
 
