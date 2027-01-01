@@ -42,6 +42,9 @@ RSpec.configure do |config|
 
   config.include Devise::Test::IntegrationHelpers, type: :request
 
+  # Keep rate limit counts from carrying over to the next example.
+  config.before(type: :request) { ActionController::Base.cache_store.clear }
+
   # You can uncomment this line to turn off ActiveRecord support entirely.
   # config.use_active_record = false
 
