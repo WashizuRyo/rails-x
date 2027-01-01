@@ -14,9 +14,11 @@ This needs the `agent-console` MCP tools and `AGENT_CONSOLE_SESSION_ID` in the e
 
 Read the issues the user named, including their blockers and comments. Start only issues whose blockers are closed. Do not run issues that are likely to change the same files at the same time.
 
-Start every issue that meets these conditions without asking the user, up to 3 workers at once. When a worker finishes or a blocker closes, start the next one.
+Start every issue that meets these conditions without asking for permission, up to 3 workers at once. When a worker finishes or a blocker closes, start the next one.
 
 Read the related code until you can explain how it works now and what should change. Ask the user if the acceptance criteria are missing or unclear.
+
+The tdd skill needs the user to confirm where the tests go (the seams), but workers ask you, not the user. Propose the seams and get them confirmed before you start the worker. Ask about issues that are still blocked at the same time, so that they can start without waiting.
 
 ## 2. Start a worker
 
@@ -33,7 +35,8 @@ Implement <issue URL>. Read the issue and its comments first.
 
 <What you learned that the issue does not say: existing code to reuse, decisions, what is out of scope>
 
-- Follow AGENTS.md. Use the tdd skill when you change behavior.
+- Follow AGENTS.md. Use the tdd skill when you change behavior. The user confirmed these test seams:
+  <seams>. Ask me before testing anywhere else.
 - Other workers run specs at the same time, so use your own test database. Create it with
   `DATABASE_URL=postgresql:///rails_x_test_issue_<number> RAILS_ENV=test bin/rails db:prepare`
   and set the same DATABASE_URL when you run rspec. Use that database only for specs.
@@ -48,7 +51,11 @@ Implement <issue URL>. Read the issue and its comments first.
   `DATABASE_URL=postgresql:///rails_x_dev_issue_<number>`, and never production. If you change the code
   because of what you find, try the affected criteria again. Tell me which criteria you could not try
   locally, and why.
-- When every acceptance criterion is met, open a PR with the pr skill. Do not merge it.
+- When every acceptance criterion that can be checked before the merge is met, open a PR with the pr
+  skill. Do not merge it. If some can only be checked in production, list them in the PR as remaining,
+  and write `Refs #<number>` instead of `Closes #<number>` so that the issue stays open.
+- main only accepts PR branches that are up to date. If it has moved, merge origin/main into your branch
+  and rerun the checks before you report. Do not rebase or force-push.
 - Report the PR URL; for each acceptance criterion, the spec or check that proves it and what happened
   when you tried it locally; and each review finding with what you did about it.
 - If the user asks you directly for a change or makes a decision in your session, tell me right away,
@@ -64,4 +71,4 @@ When a report arrives, read the message file, then check the PR yourself with `g
 
 Send problems back to the same worker with `send_session_message`. When nothing is left, give the user the PR URL and a short summary.
 
-Leave merging to the user. Remove a worktree only when the user asks, and never with `force`.
+Leave merging to the user. If production checks remain, ask the user before you run them after the deploy, and close the issue when they pass. Remove a worktree only when the user asks, and never with `force`.
