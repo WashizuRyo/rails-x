@@ -1,9 +1,9 @@
 require "rails_helper"
 
 RSpec.describe HomeTimeline, type: :model do
-  let(:current_user) { User.create!(email: "current-user@example.com", password: "password123") }
-  let(:followed_user) { User.create!(email: "followed@example.com", password: "password123") }
-  let(:not_followed_user) { User.create!(email: "not-followed@example.com", password: "password123") }
+  let(:current_user) { create_confirmed_user(email: "current-user@example.com") }
+  let(:followed_user) { create_confirmed_user(email: "followed@example.com") }
+  let(:not_followed_user) { create_confirmed_user(email: "not-followed@example.com") }
 
   describe ".normalize_tab" do
     it "フォロー中タブの指定だけを採用する" do

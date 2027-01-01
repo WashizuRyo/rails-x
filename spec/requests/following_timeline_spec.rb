@@ -1,10 +1,10 @@
 require "rails_helper"
 
 RSpec.describe "フォロー中タブ", type: :request do
-  let(:current_user) { User.create!(email: "reader@example.com", password: "password123") }
-  let(:followed_user) { User.create!(email: "followed@example.com", password: "password123") }
-  let(:follower) { User.create!(email: "follower@example.com", password: "password123") }
-  let(:other_user) { User.create!(email: "other@example.com", password: "password123") }
+  let(:current_user) { create_confirmed_user(email: "reader@example.com") }
+  let(:followed_user) { create_confirmed_user(email: "followed@example.com") }
+  let(:follower) { create_confirmed_user(email: "follower@example.com") }
+  let(:other_user) { create_confirmed_user(email: "other@example.com") }
 
   describe "GET /" do
     it "未ログインならログイン・登録案内を表示する" do

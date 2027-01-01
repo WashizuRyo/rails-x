@@ -13,7 +13,7 @@ Ruby on Rails で作る X クローンの土台です。
 データベースには PostgreSQL を使用します。Active Storage、Action Text、
 Action Mailbox はまだ無効化しています。
 
-ユーザー登録、ログイン、ログアウト、パスワード再設定には Devise を使用します。
+ユーザー登録、ログイン、ログアウト、パスワード再設定、メールアドレスの確認には Devise を使用します。
 
 ## Setup
 

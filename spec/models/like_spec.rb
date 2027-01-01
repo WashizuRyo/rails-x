@@ -2,8 +2,8 @@ require "rails_helper"
 
 RSpec.describe Like, type: :model do
   describe "外部キー制約" do
-    let(:author) { User.create!(email: "author@example.com", password: "password123") }
-    let(:liker) { User.create!(email: "liker@example.com", password: "password123") }
+    let(:author) { create_confirmed_user(email: "author@example.com") }
+    let(:liker) { create_confirmed_user(email: "liker@example.com") }
     let(:post_record) { author.posts.create!(body: "いいねするポスト") }
 
     it "ポストを削除すると、そのポストのいいねも削除される" do
@@ -26,8 +26,8 @@ RSpec.describe Like, type: :model do
   end
 
   describe ".summaries_for" do
-    let(:user) { User.create!(email: "user@example.com", password: "password123") }
-    let(:other_user) { User.create!(email: "other@example.com", password: "password123") }
+    let(:user) { create_confirmed_user(email: "user@example.com") }
+    let(:other_user) { create_confirmed_user(email: "other@example.com") }
 
     it "ポストごとの合計件数と、指定ユーザーがいいねしたかを返す" do
       liked_post = other_user.posts.create!(body: "両方のユーザーがいいねしたポスト")

@@ -1,5 +1,9 @@
 Rails.application.routes.draw do
-  devise_for :users, controllers: { passwords: "users/passwords" }
+  devise_for :users, controllers: {
+    confirmations: "users/confirmations",
+    passwords: "users/passwords",
+    registrations: "users/registrations"
+  }
   mount LetterOpenerWeb::Engine, at: "/letter_opener" if Rails.env.development?
   root "home#index"
   resources :users, only: :show, constraints: { id: /\d+/ } do

@@ -1,7 +1,7 @@
 require "rails_helper"
 
 RSpec.describe "パスワードの再設定", type: :request do
-  let!(:user) { User.create!(email: "user@example.com", password: "password123") }
+  let!(:user) { create_confirmed_user(email: "user@example.com") }
 
   include ActiveSupport::Testing::TimeHelpers
 
@@ -102,7 +102,7 @@ RSpec.describe "パスワードの再設定", type: :request do
       end
 
       it "別の宛先には送る" do
-        other_user = User.create!(email: "other@example.com", password: "password123")
+        other_user = create_confirmed_user(email: "other@example.com")
 
         post user_password_path, params: { user: { email: other_user.email } }
 
@@ -214,16 +214,6 @@ RSpec.describe "パスワードの再設定", type: :request do
         expect(ActionMailer::Base.deliveries.sole.to).to eq([ "user@example.com" ])
       end
     end
-  end
-
-  # The headers as Rails receives them. CloudFront connects from a public address,
-  # so the address list alone does not tell Rails which address is the visitor's.
-  # CloudFront adds the visitor to the list, kamal-proxy adds CloudFront, and Thruster adds kamal-proxy.
-  def forwarded_for(visitor_ip, port: 50000)
-    {
-      "X-Forwarded-For" => "#{visitor_ip}, 192.0.2.10, 172.18.0.2",
-      "CloudFront-Viewer-Address" => "#{visitor_ip}:#{port}"
-    }
   end
 
   describe "PUT /users/password" do

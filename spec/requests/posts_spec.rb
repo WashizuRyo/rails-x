@@ -1,8 +1,8 @@
 require "rails_helper"
 
 RSpec.describe "ポスト", type: :request do
-  let(:user) { User.create!(email: "author@example.com", password: "password123") }
-  let(:other_user) { User.create!(email: "other@example.com", password: "password123") }
+  let(:user) { create_confirmed_user(email: "author@example.com") }
+  let(:other_user) { create_confirmed_user(email: "other@example.com") }
 
   describe "POST /posts" do
     it "未ログインで投稿するとログイン画面へ移動する" do
