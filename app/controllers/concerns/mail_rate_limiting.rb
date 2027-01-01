@@ -5,7 +5,12 @@ module MailRateLimiting
 
   class_methods do
     # Counts each visitor and each address entered in the form.
-    def rate_limit_mail_by_visitor_and_recipient(with:, **options)
+    # Pass the name of the path helper for the page to show when a limit is reached.
+    def rate_limit_mail_by_visitor_and_recipient(redirect_over_limit_to:, **options)
+      with = -> {
+        redirect_to send(redirect_over_limit_to),
+          alert: "送信の回数が上限に達しました。しばらくしてからお試しください。", status: :see_other
+      }
       # The IP limit comes first so that blocked visitors cannot use up a recipient's count.
       rate_limit to: 10, within: 1.hour, by: :mail_visitor_network, with: with, name: "ip", scope: "mail", **options
       rate_limit_mail_by_recipient :mail_recipient, with: with, **options
@@ -22,10 +27,6 @@ module MailRateLimiting
   end
 
   private
-
-  def redirect_over_mail_limit_to(path)
-    redirect_to path, alert: "送信の回数が上限に達しました。しばらくしてからお試しください。", status: :see_other
-  end
 
   # Devise raises an error when "user" is not a hash, such as "user=text".
   def resource_params

@@ -1,7 +1,7 @@
 class Users::ConfirmationsController < Devise::ConfirmationsController
   include MailRateLimiting
 
-  rate_limit_mail_by_visitor_and_recipient only: :create, with: -> { redirect_over_mail_limit_to new_user_confirmation_path }
+  rate_limit_mail_by_visitor_and_recipient only: :create, redirect_over_limit_to: :new_user_confirmation_path
 
   # When a user with a pending change enters the current address, Devise sends the mail to the new one.
   # Count the new one too, but give the usual answer so that this page does not show that a change is pending.
