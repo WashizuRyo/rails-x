@@ -1,8 +1,8 @@
 require "rails_helper"
 
 RSpec.describe "ポストのリポスト", type: :request do
-  let(:user) { User.create!(email: "user@example.com", password: "password123") }
-  let(:other_user) { User.create!(email: "other@example.com", password: "password123") }
+  let(:user) { create_confirmed_user(email: "user@example.com") }
+  let(:other_user) { create_confirmed_user(email: "other@example.com") }
   let!(:other_user_post) { other_user.posts.create!(body: "リポストするポスト") }
 
   describe "POST /posts/:post_id/repost" do

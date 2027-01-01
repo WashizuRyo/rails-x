@@ -2,9 +2,9 @@ require "rails_helper"
 
 RSpec.describe TimelineFeed, type: :model do
   describe "#entries" do
-    let(:author) { User.create!(email: "author@example.com", password: "password123") }
-    let(:reposter) { User.create!(email: "reposter@example.com", password: "password123") }
-    let(:other_reposter) { User.create!(email: "other-reposter@example.com", password: "password123") }
+    let(:author) { create_confirmed_user(email: "author@example.com") }
+    let(:reposter) { create_confirmed_user(email: "reposter@example.com") }
+    let(:other_reposter) { create_confirmed_user(email: "other-reposter@example.com") }
 
     it "ポストとリポストを渡すと、日時の新しい順に返す" do
       old_post = author.posts.create!(body: "古いポスト", created_at: 4.hours.ago)

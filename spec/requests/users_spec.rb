@@ -1,8 +1,8 @@
 require "rails_helper"
 
 RSpec.describe "ユーザ", type: :request do
-  let(:user) { User.create!(email: "author@example.com", password: "password123") }
-  let(:other_user) { User.create!(email: "other@example.com", password: "password123") }
+  let(:user) { create_confirmed_user(email: "author@example.com") }
+  let(:other_user) { create_confirmed_user(email: "other@example.com") }
 
   describe "GET /users/:id" do
     it "未ログインの場合はログイン画面へ移動する" do

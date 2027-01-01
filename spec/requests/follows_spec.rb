@@ -1,8 +1,8 @@
 require "rails_helper"
 
 RSpec.describe "ユーザのフォロー", type: :request do
-  let(:user) { User.create!(email: "user@example.com", password: "password123") }
-  let(:other_user) { User.create!(email: "other@example.com", password: "password123") }
+  let(:user) { create_confirmed_user(email: "user@example.com") }
+  let(:other_user) { create_confirmed_user(email: "other@example.com") }
 
   describe "POST /users/:user_id/follow" do
     it "未ログインの場合はフォローできない" do
@@ -42,7 +42,7 @@ RSpec.describe "ユーザのフォロー", type: :request do
       end
 
       it "フォローを再送しても、フォロー中の人数と一覧の順番は変わらない" do
-        another_user = User.create!(email: "another@example.com", password: "password123")
+        another_user = create_confirmed_user(email: "another@example.com")
         Follow.create!(follower: user, followed: other_user, created_at: 2.days.ago)
         Follow.create!(follower: user, followed: another_user, created_at: 1.day.ago)
 
@@ -65,7 +65,7 @@ RSpec.describe "ユーザのフォロー", type: :request do
       end
 
       it "フォロー解除後に再フォローすると、相手がフォロー中の一覧の先頭に移る" do
-        another_user = User.create!(email: "another@example.com", password: "password123")
+        another_user = create_confirmed_user(email: "another@example.com")
         Follow.create!(follower: user, followed: other_user, created_at: 2.days.ago)
         Follow.create!(follower: user, followed: another_user, created_at: 1.day.ago)
 
@@ -109,9 +109,9 @@ RSpec.describe "ユーザのフォロー", type: :request do
       it "フォロー中のユーザーへのプロフィールリンクを成立日時とIDの降順で表示する" do
         same_time = 1.day.ago
         older_time = 2.days.ago
-        first_account = User.create!(email: "first@example.com", password: "password123")
-        second_account = User.create!(email: "second@example.com", password: "password123")
-        older_account = User.create!(email: "older@example.com", password: "password123")
+        first_account = create_confirmed_user(email: "first@example.com")
+        second_account = create_confirmed_user(email: "second@example.com")
+        older_account = create_confirmed_user(email: "older@example.com")
 
         Follow.create!(follower: other_user, followed: first_account, created_at: same_time)
         Follow.create!(follower: other_user, followed: second_account, created_at: same_time)
@@ -147,9 +147,9 @@ RSpec.describe "ユーザのフォロー", type: :request do
       it "フォロワーへのプロフィールリンクを成立日時とIDの降順で表示する" do
         same_time = 1.day.ago
         older_time = 2.days.ago
-        first_account = User.create!(email: "first@example.com", password: "password123")
-        second_account = User.create!(email: "second@example.com", password: "password123")
-        older_account = User.create!(email: "older@example.com", password: "password123")
+        first_account = create_confirmed_user(email: "first@example.com")
+        second_account = create_confirmed_user(email: "second@example.com")
+        older_account = create_confirmed_user(email: "older@example.com")
 
         Follow.create!(follower: second_account, followed: other_user, created_at: same_time)
         Follow.create!(follower: first_account, followed: other_user, created_at: same_time)
@@ -244,7 +244,7 @@ RSpec.describe "ユーザのフォロー", type: :request do
     end
 
     it "自分をフォローしていたユーザーが退会すると、フォロワーから消える" do
-      third_user = User.create!(email: "third@example.com", password: "password123")
+      third_user = create_confirmed_user(email: "third@example.com")
       Follow.create!(follower: user, followed: other_user)
       Follow.create!(follower: other_user, followed: user)
       Follow.create!(follower: third_user, followed: other_user)

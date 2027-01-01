@@ -1,7 +1,7 @@
 require "rails_helper"
 
 RSpec.describe "パスワードの再設定", type: :request do
-  let!(:user) { User.create!(email: "user@example.com", password: "password123") }
+  let!(:user) { create_confirmed_user(email: "user@example.com") }
 
   include ActiveSupport::Testing::TimeHelpers
 
@@ -79,7 +79,7 @@ RSpec.describe "パスワードの再設定", type: :request do
       end
 
       it "別の宛先には送る" do
-        other_user = User.create!(email: "other@example.com", password: "password123")
+        other_user = create_confirmed_user(email: "other@example.com")
 
         post user_password_path, params: { user: { email: other_user.email } }
 

@@ -2,8 +2,8 @@ require "rails_helper"
 
 RSpec.describe Repost, type: :model do
   describe "外部キー制約" do
-    let(:author) { User.create!(email: "author@example.com", password: "password123") }
-    let(:reposter) { User.create!(email: "reposter@example.com", password: "password123") }
+    let(:author) { create_confirmed_user(email: "author@example.com") }
+    let(:reposter) { create_confirmed_user(email: "reposter@example.com") }
     let(:post_record) { author.posts.create!(body: "リポストするポスト") }
 
     it "ポストを削除すると、そのポストのリポストも削除される" do
@@ -26,8 +26,8 @@ RSpec.describe Repost, type: :model do
   end
 
   describe ".summaries_for" do
-    let(:user) { User.create!(email: "user@example.com", password: "password123") }
-    let(:other_user) { User.create!(email: "other@example.com", password: "password123") }
+    let(:user) { create_confirmed_user(email: "user@example.com") }
+    let(:other_user) { create_confirmed_user(email: "other@example.com") }
 
     it "ポストごとの合計件数と、指定ユーザーがリポストしたかを返す" do
       reposted_post = other_user.posts.create!(body: "両方のユーザーがリポストしたポスト")
