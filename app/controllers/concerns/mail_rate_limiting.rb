@@ -3,6 +3,8 @@
 module MailRateLimiting
   extend ActiveSupport::Concern
 
+  RECIPIENT_LIMIT = { to: 3, within: 1.hour, name: "recipient", scope: "mail" }.freeze
+
   class_methods do
     def rate_limit_mail(with:, **options)
       # The IP limit comes first so that blocked visitors cannot use up a recipient's count.
@@ -10,8 +12,7 @@ module MailRateLimiting
       # Visitors who leave the address blank must not share one count.
       # Add this to the caller's "if" instead of letting the caller replace it.
       conditions = [ *options[:if], -> { mail_recipient.present? } ]
-      rate_limit to: 3, within: 1.hour, by: :mail_recipient_digest, with: with,
-        name: "recipient", scope: "mail", **options, if: conditions
+      rate_limit **RECIPIENT_LIMIT, by: :mail_recipient_digest, with: with, **options, if: conditions
     end
   end
 
@@ -40,8 +41,8 @@ module MailRateLimiting
 
   # The counts are stored in files, so do not leave addresses there.
   # A plain hash could be reversed by hashing likely addresses.
-  def mail_recipient_digest
+  def mail_recipient_digest(recipient = mail_recipient)
     key = Rails.application.key_generator.generate_key("mail rate limit recipient")
-    OpenSSL::HMAC.hexdigest("SHA256", key, mail_recipient)
+    OpenSSL::HMAC.hexdigest("SHA256", key, recipient)
   end
 end

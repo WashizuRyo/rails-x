@@ -177,6 +177,23 @@ RSpec.describe "メールアドレスの確認", type: :request do
       expect_limit_message
     end
 
+    it "変更を待っているアドレスには、元のアドレスで再送しても、合わせて1時間に3回までしか送らない" do
+      create_confirmed_user(email: "old@example.com")
+      log_in_and_change_email("new@example.com")
+      delete destroy_user_session_path
+
+      2.times { resend_confirmation("new@example.com") }
+      resend_confirmation("old@example.com")
+
+      expect(ActionMailer::Base.deliveries.map(&:to)).to eq([ [ "new@example.com" ] ] * 3)
+      # The visitor must not learn from the answer that the address has a pending change.
+      expect(response).to redirect_to(new_user_session_path)
+      follow_redirect!
+      expect(response.parsed_body.at_css("[role=status]").text).to eq(
+        "If your email address exists in our database, you will receive an email with instructions for how to confirm your email address in a few minutes."
+      )
+    end
+
     context "ほかの3つの操作で、同じ宛先に1回ずつ送ったあと" do
       before do
         create_confirmed_user(email: "old@example.com")

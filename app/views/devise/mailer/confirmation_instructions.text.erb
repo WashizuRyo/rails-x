@@ -4,6 +4,6 @@ Rails Xでこのメールアドレスを使うリクエストを受け付けま�
 
 <%= confirmation_url(@resource, confirmation_token: @token) %>
 
-リンクの有効期限は、発行から<%= Devise.confirm_within.in_days.to_i %>日です。期限が切れた場合は、ログイン画面から確認メールを送り直せます。
+リンクの有効期限は、このリンクを最初に送ってから<%= Devise.confirm_within.in_days.to_i %>日です。期限が切れた場合は、ログイン画面から確認メールを送り直せます。
 
 心当たりがない場合は、このメールを無視してください。リンクを開かない限り、このメールアドレスは使われません。
