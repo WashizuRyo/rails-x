@@ -1,0 +1,52 @@
+# Japanese texts come from the rails-i18n and devise-i18n gems.
+# Write only the texts that differ from the gems here.
+
+ja:
+  activerecord:
+    attributes:
+      follow:
+        followed: "フォローする相手"
+        follower: "フォローする人"
+      user:
+        confirmation_token: "確認メールのリンク"
+        email: "メールアドレス"
+        new_password: "新しいパスワード"
+        new_password_confirmation: "新しいパスワード（確認）"
+        password_confirmation: "パスワード（確認）"
+        reset_password_token: "パスワード再設定用リンク"
+    errors:
+      models:
+        user:
+          attributes:
+            confirmation_token:
+              blank: "は無効です"
+              invalid: "は無効です"
+            current_password:
+              invalid: "が違います"
+            email:
+              invalid: "の形式が正しくありません"
+            password_confirmation:
+              confirmation: "が一致しません"
+            reset_password_token:
+              blank: "は無効です"
+              expired: "の有効期限が切れました。ログイン画面の「パスワードを忘れた場合」から、もう一度申し込んでください。"
+              invalid: "は無効です"
+  devise:
+    confirmations:
+      send_paranoid_instructions: "メールアドレスが登録済みで、確認が済んでいない場合、確認メールが数分以内に送信されます。"
+    failure:
+      unauthenticated: "ログインまたはサインアップしてください。"
+      unconfirmed: "メールアドレスの確認が済んでいません。確認メールのリンクを開いてください。"
+    mailer:
+      confirmation_instructions:
+        subject: "メールアドレスの確認"
+      reset_password_instructions:
+        subject: "パスワードの再設定"
+    registrations:
+      signed_up_but_unconfirmed: "確認メールを送信しました。メールのリンクを開いて、メールアドレスを確認してください。"
+      update_needs_confirmation: "アカウント情報を変更しました。新しいメールアドレスは、確認メールのリンクを開くと有効になります。"
+  errors:
+    messages:
+      already_confirmed: "は確認済みです。ログインしてください。"
+      confirmation_period_expired: "の確認期限（%{period}）が切れました。確認メールを再送してください。"
+      not_saved: "%{count}件のエラーがあります。"

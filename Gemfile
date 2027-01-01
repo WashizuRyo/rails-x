@@ -62,6 +62,11 @@ end
 
 gem "devise", "~> 5.0"
 
+# Japanese texts for Rails, such as input errors
+gem "rails-i18n", "~> 8.1"
+# Japanese texts for Devise, such as sign-in messages
+gem "devise-i18n", "~> 1.16"
+
 # Send emails with Amazon SES
 gem "aws-actionmailer-ses", "~> 1.2"
 

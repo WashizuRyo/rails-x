@@ -31,7 +31,7 @@ RSpec.describe "パスワードの再設定", type: :request do
       expect(response).to redirect_to(new_user_session_path)
       follow_redirect!
       expect(response.parsed_body.at_css("[role=status]").text).to eq(
-        "If your email address exists in our database, you will receive a password recovery link at your email address in a few minutes."
+        "メールアドレスが登録済みの場合、パスワード再設定用のメールが数分以内に送信されます。"
       )
     end
 
@@ -41,7 +41,7 @@ RSpec.describe "パスワードの再設定", type: :request do
       expect(response).to redirect_to(new_user_session_path)
       follow_redirect!
       expect(response.parsed_body.at_css("[role=status]").text).to eq(
-        "If your email address exists in our database, you will receive a password recovery link at your email address in a few minutes."
+        "メールアドレスが登録済みの場合、パスワード再設定用のメールが数分以内に送信されます。"
       )
     end
 
@@ -232,6 +232,42 @@ RSpec.describe "パスワードの再設定", type: :request do
 
       expect(url.path).to eq(edit_user_password_path)
       expect(user.reload).to be_valid_password("new-password123")
+    end
+
+    it "再設定メールのリンクでパスワードを変えた人が、同じリンクか、確認用の文字列が空のリンクからもう一度変えようとすると、リンクが無効だというエラーが出る" do
+      post user_password_path, params: { user: { email: "user@example.com" } }
+      url = URI.parse(ActionMailer::Base.deliveries.sole.text_part.decoded[%r{https?://\S+}])
+      token = Rack::Utils.parse_query(url.query).fetch("reset_password_token")
+      put user_password_path, params: {
+        user: { reset_password_token: token, password: "new-password123", password_confirmation: "new-password123" }
+      }
+      delete destroy_user_session_path
+
+      [ token, "" ].each do |reset_password_token|
+        put user_password_path, params: {
+          user: { reset_password_token:, password: "other-password123", password_confirmation: "other-password123" }
+        }
+
+        expect(response.parsed_body.css("[role=alert] li").map(&:text)).to eq([ "パスワード再設定用リンクは無効です" ]), reset_password_token.inspect
+      end
+    end
+
+    it "再設定メールのリンクの期限（6時間）が切れたあとに新しいパスワードを送信すると、期限切れのエラーが出て、パスワードは変わらない" do
+      post user_password_path, params: { user: { email: "user@example.com" } }
+      url = URI.parse(ActionMailer::Base.deliveries.sole.text_part.decoded[%r{https?://\S+}])
+      token = Rack::Utils.parse_query(url.query).fetch("reset_password_token")
+
+      travel 6.hours + 1.minute do
+        put user_password_path, params: {
+          user: { reset_password_token: token, password: "new-password123", password_confirmation: "new-password123" }
+        }
+
+        expect(response.parsed_body.css("[role=alert] li").map(&:text)).to eq(
+          [ "パスワード再設定用リンクの有効期限が切れました。ログイン画面の「パスワードを忘れた場合」から、もう一度申し込んでください。" ]
+        )
+        post user_session_path, params: { user: { email: "user@example.com", password: "password123" } }
+        expect(response).to redirect_to(root_path)
+      end
     end
   end
 end
