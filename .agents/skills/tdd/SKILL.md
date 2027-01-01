@@ -11,6 +11,8 @@ TDD is the red → green loop. This skill is the reference that makes that loop 
 
 Tests verify behavior through public interfaces, not implementation details. Code can change entirely; tests shouldn't. A good test reads like a specification: "user can checkout with valid cart" tells you exactly what capability exists, and it survives refactors because it doesn't care about internal structure.
 
+Name each test so that a reader knows who does what and what happens without opening the code. Follow [Test Names](tests.md#test-names).
+
 See [tests.md](tests.md) for examples and [mocking.md](mocking.md) for mocking guidelines.
 
 ## Seams: where tests go
