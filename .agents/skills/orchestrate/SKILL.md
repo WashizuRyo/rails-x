@@ -37,13 +37,15 @@ Implement <issue URL>. Read the issue and its comments first.
 - Other workers run specs at the same time, so use your own test database. Create it with
   `DATABASE_URL=postgresql:///rails_x_test_issue_<number> RAILS_ENV=test bin/rails db:prepare`
   and set the same DATABASE_URL when you run rspec. Use that database only for specs.
-- Before you open the PR, run the app locally and try each of the issue's acceptance criteria on it,
+- When the implementation is done and the checks pass, start one subagent with the Agent tool
+  (subagent_type: general-purpose, model: sonnet) that runs the code-review skill on the diff against
+  origin/main. It only reports: no edits, pushes, or comments. Check each finding yourself and fix the
+  real ones that are in scope.
+- After the review fixes, run the app locally and try each of the issue's acceptance criteria on it,
   not only with specs. Use your own development database,
-  `DATABASE_URL=postgresql:///rails_x_dev_issue_<number>`, and never production. Tell me which criteria
-  you could not try locally, and why.
-- Then start one subagent with the Agent tool (subagent_type: general-purpose, model: sonnet) that runs
-  the code-review skill on the diff against origin/main. It only reports: no edits, pushes, or comments.
-  Check each finding yourself and fix the real ones that are in scope.
+  `DATABASE_URL=postgresql:///rails_x_dev_issue_<number>`, and never production. If you change the code
+  because of what you find, try the affected criteria again. Tell me which criteria you could not try
+  locally, and why.
 - When every acceptance criterion is met, open a PR with the pr skill. Do not merge it.
 - Report the PR URL; for each acceptance criterion, the spec or check that proves it and what happened
   when you tried it locally; and each review finding with what you did about it.
