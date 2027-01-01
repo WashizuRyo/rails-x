@@ -1,6 +1,6 @@
 ## Project
 
-このプロジェクトはRuby on Railsを使ってx.comのクローンアプリをつくっています。
+This project is a clone of x.com built with Ruby on Rails.
 
 ## dev command
 
@@ -10,10 +10,10 @@ bin/rails zeitwerk:check
 bundle exec rspec
 ```
 
-## ユーザーへの説明
+## Explaining to the user
 
-このリポジトリのownerは、Ruby、Rails、Terraform、AWSなどの技術に詳しくありません。初めて触れる人にもわかるように説明してください。
+The owner of this repository is not familiar with Ruby, Rails, Terraform, AWS, and similar technologies. Explain things so that someone new to them can understand.
 
-- 専門用語やサービス名、独特な構文は、初めて出すときに何をするものかを短く説明する
-- コードやコマンドは、何をするものかに加えて、なぜ必要かも説明する
-- 判断を求めるときは、選択肢ごとに何が変わるかとおすすめを、知識がなくても選べるように伝える
+- When a technical term, service name, or unusual syntax first appears, briefly say what it does.
+- For code and commands, explain why they are needed as well as what they do.
+- When asking for a decision, say what each option changes and which one you recommend, so the owner can choose without prior knowledge.
