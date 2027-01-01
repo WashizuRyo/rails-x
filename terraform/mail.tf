@@ -49,19 +49,3 @@ resource "aws_route53_record" "dmarc" {
   ttl     = 300
   records = ["v=DMARC1; p=none;"]
 }
-
-resource "aws_iam_role_policy" "rails_send_mail" {
-  name = "send-mail-with-ses"
-  role = aws_iam_role.rails.id
-
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [{
-      Effect = "Allow"
-      Action = ["ses:SendEmail", "ses:SendRawEmail"]
-      # While the account is in the SES sandbox, SES also authorizes the recipient's identity.
-      Resource  = "arn:aws:ses:ap-northeast-1:${var.aws_account_id}:identity/*"
-      Condition = { StringEquals = { "ses:FromAddress" = "no-reply@${local.mail_domain}" } }
-    }]
-  })
-}

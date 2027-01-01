@@ -46,6 +46,21 @@ resource "aws_iam_role_policy" "rails_ecr_pull" {
   })
 }
 
+resource "aws_iam_role_policy" "rails_send_mail" {
+  name = "send-mail-with-ses"
+  role = aws_iam_role.rails.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Action    = ["ses:SendEmail", "ses:SendRawEmail"]
+      Resource  = aws_sesv2_email_identity.rails.arn
+      Condition = { StringEquals = { "ses:FromAddress" = "no-reply@${local.mail_domain}" } }
+    }]
+  })
+}
+
 resource "aws_iam_instance_profile" "rails" {
   name = "rails-x-ec2"
   role = aws_iam_role.rails.name
