@@ -13,6 +13,23 @@ Follow the [PR template](../../../.github/pull_request_template.md). Reuse an op
 
 Avoid terminology introduced or agreed on in AI agent sessions unless it is already established in the project. Write the PR so reviewers can understand it without seeing those sessions.
 
+### Show the change
+
+If the PR changes anything a user can see, including messages and emails, put screenshots or a screen recording at the end of the Changes section, so that the reviewer can see the result. Do not add a section for them.
+
+- Use a screenshot for a state, and a short recording for steps or movement. If the PR changes an existing screen, show it before and after.
+- Show only what this PR changes, not every page. Above each one, write the page's path and who did what, such as `/users/password/edit`: 期限切れのリンクから、パスワードを変えようとした. Leave tokens out of the path. Put long sets in `<details>`.
+- Run the app locally with seed data. The repository is public, so never show production, real email or IP addresses, tokens, or local paths. Look at every file before you upload it.
+- Do not commit the files. Refer to them in the body, and attach them; `gh` uploads each one and replaces its path:
+
+  ```sh
+  # body.md contains ![Error for an expired link](./expired.png) and ![](./sign-up.mp4)
+  gh pr create --title "<title>" --body-file body.md --attach ./expired.png --attach ./sign-up.mp4
+  ```
+
+  Use `gh pr edit <number>` with the same options for an open PR.
+- Open the PR afterwards and check that every image and video is displayed. Take them again when a later commit changes what they show.
+
 ## Address CI and CodeRabbit
 
 Fix in-scope CI failures and CodeRabbit findings, verify the fixes, and push to the PR branch. Ask the user about findings that require a product decision or scope change. Update the PR title and body, then reply to fixed threads with the fix and commit and resolve them.

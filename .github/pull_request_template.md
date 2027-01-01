@@ -7,6 +7,7 @@ Use the title format `<prefix>: <summary>` and choose a prefix from the README.
 <!--
 Explain why the changes were needed, what was added, and what was removed.
 Use paragraphs in each section except Verification.
+If anything visible changed, end this section with screenshots or a recording. Follow "Show the change" in the pr skill.
 After making changes to an open PR, update its title and body to reflect the full diff and the latest verification results.
 -->
 
