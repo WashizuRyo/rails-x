@@ -147,46 +147,40 @@ RSpec.describe HomeTimeline, type: :model do
   end
 
   describe "#pagination_items" do
-    let(:post_count) { HomeTimeline::PER_PAGE * 11 }
+    context "全部で11ページの場合" do
+      before do
+        current_user.posts.insert_all!(Array.new(HomeTimeline::PER_PAGE * 11) { |index| { body: "ポスト#{index}" } })
+      end
 
-    before do
-      current_user.posts.insert_all!(Array.new(post_count) { |index| { body: "ポスト#{index}" } })
-    end
+      it "先頭ページでは後ろのページ番号の間に省略記号を入れる" do
+        expect(HomeTimeline.new(viewer: current_user, tab: nil, page: "1").pagination_items).to eq([ 1, 2, 3, :ellipsis, 11 ])
+      end
 
-    it "先頭ページでは後ろのページ番号の間に省略記号を入れる" do
-      expect(HomeTimeline.new(viewer: current_user, tab: nil, page: "1").pagination_items).to eq([ 1, 2, 3, :ellipsis, 11 ])
-    end
+      it "中央のページでは前後のページ番号の間に省略記号を入れる" do
+        expect(HomeTimeline.new(viewer: current_user, tab: nil, page: "6").pagination_items).to eq([ 1, :ellipsis, 4, 5, 6, 7, 8, :ellipsis, 11 ])
+      end
 
-    it "中央のページでは前後のページ番号の間に省略記号を入れる" do
-      expect(HomeTimeline.new(viewer: current_user, tab: nil, page: "6").pagination_items).to eq([ 1, :ellipsis, 4, 5, 6, 7, 8, :ellipsis, 11 ])
-    end
+      it "末尾ページでは前のページ番号の間に省略記号を入れる" do
+        expect(HomeTimeline.new(viewer: current_user, tab: nil, page: "11").pagination_items).to eq([ 1, :ellipsis, 9, 10, 11 ])
+      end
 
-    it "末尾ページでは前のページ番号の間に省略記号を入れる" do
-      expect(HomeTimeline.new(viewer: current_user, tab: nil, page: "11").pagination_items).to eq([ 1, :ellipsis, 9, 10, 11 ])
-    end
-
-    it "飛ばすページが1つでも省略記号を入れる" do
-      expect(HomeTimeline.new(viewer: current_user, tab: nil, page: "5").pagination_items).to eq([ 1, :ellipsis, 3, 4, 5, 6, 7, :ellipsis, 11 ])
-    end
-
-    context "全部で5ページの場合" do
-      let(:post_count) { HomeTimeline::PER_PAGE * 5 }
-
-      it "3ページ目では省略記号を入れずに全ページ番号を返す" do
-        expect(HomeTimeline.new(viewer: current_user, tab: nil, page: "3").pagination_items).to eq([ 1, 2, 3, 4, 5 ])
+      it "飛ばすページが1つでも省略記号を入れる" do
+        expect(HomeTimeline.new(viewer: current_user, tab: nil, page: "5").pagination_items).to eq([ 1, :ellipsis, 3, 4, 5, 6, 7, :ellipsis, 11 ])
       end
     end
 
-    context "ポストがない場合" do
-      let(:post_count) { 0 }
+    it "全部で5ページなら、3ページ目では省略記号を入れずに全ページ番号を返す" do
+      current_user.posts.insert_all!(Array.new(HomeTimeline::PER_PAGE * 5) { |index| { body: "ポスト#{index}" } })
 
-      it "1ページ目だけを返す" do
-        timeline = HomeTimeline.new(viewer: current_user, tab: nil, page: nil)
+      expect(HomeTimeline.new(viewer: current_user, tab: nil, page: "3").pagination_items).to eq([ 1, 2, 3, 4, 5 ])
+    end
 
-        expect(timeline.current_page).to eq(1)
-        expect(timeline.last_page).to eq(1)
-        expect(timeline.pagination_items).to eq([ 1 ])
-      end
+    it "ポストがなければ1ページ目だけを返す" do
+      timeline = HomeTimeline.new(viewer: current_user, tab: nil, page: nil)
+
+      expect(timeline.current_page).to eq(1)
+      expect(timeline.last_page).to eq(1)
+      expect(timeline.pagination_items).to eq([ 1 ])
     end
   end
 end

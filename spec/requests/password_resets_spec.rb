@@ -95,62 +95,50 @@ RSpec.describe "パスワードの再設定", type: :request do
       end
     end
 
-    context "未登録の宛先に1時間に3回送ったあと" do
-      before { 3.times { post user_password_path, params: { user: { email: "unknown@example.com" } } } }
+    it "未登録の宛先でも、1時間に3回送ったあとの4回目は、登録済みの宛先と同じ案内を出す" do
+      3.times { post user_password_path, params: { user: { email: "unknown@example.com" } } }
 
-      it "4回目は、登録済みの宛先と同じ案内を出す" do
-        post user_password_path, params: { user: { email: "unknown@example.com" } }
+      post user_password_path, params: { user: { email: "unknown@example.com" } }
 
-        expect(response).to redirect_to(new_user_password_path)
-        follow_redirect!
-        expect(response.parsed_body.at_css("[role=alert]").text).to eq(
-          "送信の回数が上限に達しました。しばらくしてからお試しください。"
-        )
-      end
+      expect(response).to redirect_to(new_user_password_path)
+      follow_redirect!
+      expect(response.parsed_body.at_css("[role=alert]").text).to eq(
+        "送信の回数が上限に達しました。しばらくしてからお試しください。"
+      )
     end
 
-    context "メールアドレスを空のまま1時間に3回送信したあと" do
-      before { 3.times { post user_password_path, params: { user: { email: "" } } } }
+    it "メールアドレスが空の送信は、1時間に3回したあとの4回目も、宛先の制限にかけずに通常の案内を出す" do
+      3.times { post user_password_path, params: { user: { email: "" } } }
 
-      it "4回目も、宛先の制限にかけずに通常の案内を出す" do
-        post user_password_path, params: { user: { email: " " } }
+      post user_password_path, params: { user: { email: " " } }
 
-        expect(response).to redirect_to(new_user_session_path)
-      end
+      expect(response).to redirect_to(new_user_session_path)
     end
 
-    context "同じ接続元から1時間に10回、別々の宛先に送ったあと" do
-      before do
-        10.times { |n| post user_password_path, params: { user: { email: "unknown#{n}@example.com" } } }
-      end
+    it "同じ接続元から1時間に10回、別々の宛先に送ったあとの11回目は、宛先を変えても送らず、入力画面に戻って案内を出す" do
+      10.times { |n| post user_password_path, params: { user: { email: "unknown#{n}@example.com" } } }
 
-      it "11回目は宛先を変えても送らず、入力画面に戻って案内を出す" do
-        post user_password_path, params: { user: { email: user.email } }
+      post user_password_path, params: { user: { email: user.email } }
 
-        expect(ActionMailer::Base.deliveries).to be_empty
-        expect(response).to redirect_to(new_user_password_path)
-        follow_redirect!
-        expect(response.parsed_body.at_css("[role=alert]").text).to eq(
-          "送信の回数が上限に達しました。しばらくしてからお試しください。"
-        )
-      end
+      expect(ActionMailer::Base.deliveries).to be_empty
+      expect(response).to redirect_to(new_user_password_path)
+      follow_redirect!
+      expect(response.parsed_body.at_css("[role=alert]").text).to eq(
+        "送信の回数が上限に達しました。しばらくしてからお試しください。"
+      )
     end
 
-    context "同じIPv4から1時間に10回送ったあと" do
-      before do
-        10.times do |n|
-          post user_password_path, params: { user: { email: "unknown#{n}@example.com" } },
-            headers: forwarded_for("203.0.113.9")
-        end
+    it "同じIPv4から1時間に10回送ったあとは、IPv6の形で書かれた同じIPv4からも送らない" do
+      10.times do |n|
+        post user_password_path, params: { user: { email: "unknown#{n}@example.com" } },
+          headers: forwarded_for("203.0.113.9")
       end
 
-      it "IPv6の形で書かれた同じIPv4からも送らない" do
-        post user_password_path, params: { user: { email: user.email } },
-          headers: forwarded_for("::ffff:203.0.113.9")
+      post user_password_path, params: { user: { email: user.email } },
+        headers: forwarded_for("::ffff:203.0.113.9")
 
-        expect(ActionMailer::Base.deliveries).to be_empty
-        expect(response).to redirect_to(new_user_password_path)
-      end
+      expect(ActionMailer::Base.deliveries).to be_empty
+      expect(response).to redirect_to(new_user_password_path)
     end
 
     context "同じIPv6の/64から1時間に10回送ったあと" do

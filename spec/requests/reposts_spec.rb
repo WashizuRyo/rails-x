@@ -6,17 +6,15 @@ RSpec.describe "ポストのリポスト", type: :request do
   let!(:other_user_post) { other_user.posts.create!(body: "リポストするポスト") }
 
   describe "POST /posts/:post_id/repost" do
-    context "未ログインの場合" do
-      it "リポストできず、ログイン画面へ移動する" do
-        post post_repost_path(other_user_post)
-        expect(response).to redirect_to("/users/sign_in")
+    it "未ログインならリポストできず、ログイン画面へ移動する" do
+      post post_repost_path(other_user_post)
+      expect(response).to redirect_to("/users/sign_in")
 
-        sign_in user
-        get root_path
-        form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{other_user_post.id}/repost']")
-        expect(form.at_css("button")["aria-pressed"]).to eq("false")
-        expect(form.at_css("button").text.strip).to eq("0")
-      end
+      sign_in user
+      get root_path
+      form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{other_user_post.id}/repost']")
+      expect(form.at_css("button")["aria-pressed"]).to eq("false")
+      expect(form.at_css("button").text.strip).to eq("0")
     end
 
     context "ログイン済みの場合" do
@@ -93,19 +91,17 @@ RSpec.describe "ポストのリポスト", type: :request do
   end
 
   describe "DELETE /posts/:post_id/repost" do
-    context "未ログインの場合" do
-      it "リポストを取り消せず、ログイン画面へ移動する" do
-        Repost.create!(post: other_user_post, user: user)
+    it "未ログインならリポストを取り消せず、ログイン画面へ移動する" do
+      Repost.create!(post: other_user_post, user: user)
 
-        delete post_repost_path(other_user_post)
-        expect(response).to redirect_to("/users/sign_in")
+      delete post_repost_path(other_user_post)
+      expect(response).to redirect_to("/users/sign_in")
 
-        sign_in user
-        get root_path
-        form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{other_user_post.id}/repost']")
-        expect(form.at_css("button")["aria-pressed"]).to eq("true")
-        expect(form.at_css("button").text.strip).to eq("1")
-      end
+      sign_in user
+      get root_path
+      form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{other_user_post.id}/repost']")
+      expect(form.at_css("button")["aria-pressed"]).to eq("true")
+      expect(form.at_css("button").text.strip).to eq("1")
     end
 
     context "ログイン済みの場合" do
