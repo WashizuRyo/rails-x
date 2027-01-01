@@ -1,20 +1,21 @@
 namespace :db do
-  save_backup = ->(kind) do
-    bucket = ENV.fetch("DATABASE_BACKUP_BUCKET")
-    backup = DatabaseBackup.new(bucket:, kind:).create!
-
-    puts "Saved s3://#{bucket}/#{backup.key} (#{backup.size} bytes)"
-  end
+  report = ->(bucket, backup) { puts "Saved s3://#{bucket}/#{backup.key} (#{backup.size} bytes)" }
 
   desc "Save a dump of the whole database to S3"
-  task(backup: :environment) { save_backup.call("manual") }
+  task backup: :environment do
+    bucket = ENV.fetch("DATABASE_BACKUP_BUCKET")
+    report.call(bucket, DatabaseBackup.new(bucket:, kind: "manual").create!)
+  end
 
   namespace :backup do
     desc "Save the scheduled daily dump of the whole database to S3"
     task daily: :environment do
-      save_backup.call("daily")
-      # An alarm emails us when this record stops, so send it only after the backup is in S3.
-      DatabaseBackupMetric.new.record_daily_success
+      bucket = ENV.fetch("DATABASE_BACKUP_BUCKET")
+      daily_backup = DailyDatabaseBackup.new(
+        backup: DatabaseBackup.new(bucket:, kind: "daily"),
+        metric: DatabaseBackupMetric.new
+      )
+      report.call(bucket, daily_backup.run)
     end
   end
 end

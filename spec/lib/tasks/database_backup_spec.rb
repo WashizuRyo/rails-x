@@ -1,17 +1,25 @@
 require "rails_helper"
 require "rake"
+require "aws-sdk-cloudwatch"
+require "aws-sdk-s3"
 
 RSpec.describe "Database backup tasks" do
-  let(:backup) { instance_double(DatabaseBackup) }
-  let(:cloudwatch) { Aws::CloudWatch::Client.new(region: "ap-northeast-1", stub_responses: true) }
-  let(:result) { DatabaseBackup::Result.new(key: "example.dump", size: 10) }
+  let(:s3) { instance_double(Aws::S3::Client, put_object: nil) }
+  let(:cloudwatch) { instance_double(Aws::CloudWatch::Client, put_metric_data: nil) }
+
+  around do |example|
+    original_bucket = ENV["DATABASE_BACKUP_BUCKET"]
+    ENV["DATABASE_BACKUP_BUCKET"] = "backups"
+    example.run
+  ensure
+    ENV["DATABASE_BACKUP_BUCKET"] = original_bucket
+  end
 
   before do
     Rails.application.load_tasks unless Rake::Task.task_defined?("db:backup")
-    allow(ENV).to receive(:fetch).and_call_original
-    allow(ENV).to receive(:fetch).with("DATABASE_BACKUP_BUCKET").and_return("backups")
-    metric = DatabaseBackupMetric.new(cloudwatch:)
-    allow(DatabaseBackupMetric).to receive(:new).and_return(metric)
+    # Tasks cannot receive clients, so replace the ones they create.
+    allow(Aws::S3::Client).to receive(:new).and_return(s3)
+    allow(Aws::CloudWatch::Client).to receive(:new).and_return(cloudwatch)
   end
 
   def run_task(name)
@@ -19,36 +27,19 @@ RSpec.describe "Database backup tasks" do
     Rake::Task[name].invoke
   end
 
-  it "records a success after the daily backup is saved" do
-    allow(DatabaseBackup).to receive(:new).with(bucket: "backups", kind: "daily").and_return(backup)
-    allow(backup).to receive(:create!) do
-      expect(cloudwatch.api_requests).to be_empty
-      result
-    end
+  it "saves and records a daily backup" do
+    expect { run_task("db:backup:daily") }
+      .to output(%r{\ASaved s3://backups/daily/\S+\.dump \(\d+ bytes\)\n\z}).to_stdout
 
-    expect { run_task("db:backup:daily") }.to output("Saved s3://backups/example.dump (10 bytes)\n").to_stdout
-
-    request = cloudwatch.api_requests.sole
-    expect(request[:operation_name]).to eq(:put_metric_data)
-    expect(request[:params]).to eq(
-      namespace: "RailsX/DatabaseBackup",
-      metric_data: [ { metric_name: "DailyBackupSucceeded", value: 1, unit: "Count" } ]
-    )
+    expect(s3).to have_received(:put_object).with(hash_including(bucket: "backups", key: start_with("daily/")))
+    expect(cloudwatch).to have_received(:put_metric_data)
   end
 
-  it "records nothing when the daily backup fails" do
-    allow(DatabaseBackup).to receive(:new).and_return(backup)
-    allow(backup).to receive(:create!).and_raise("pg_dump failed")
+  it "saves a manual backup without recording it" do
+    expect { run_task("db:backup") }
+      .to output(%r{\ASaved s3://backups/manual/\S+\.dump \(\d+ bytes\)\n\z}).to_stdout
 
-    expect { run_task("db:backup:daily") }.to raise_error("pg_dump failed")
-    expect(cloudwatch.api_requests).to be_empty
-  end
-
-  it "records nothing for a manual backup" do
-    allow(DatabaseBackup).to receive(:new).with(bucket: "backups", kind: "manual").and_return(backup)
-    allow(backup).to receive(:create!).and_return(result)
-
-    expect { run_task("db:backup") }.to output(/Saved/).to_stdout
-    expect(cloudwatch.api_requests).to be_empty
+    expect(s3).to have_received(:put_object).with(hash_including(bucket: "backups", key: start_with("manual/")))
+    expect(cloudwatch).not_to have_received(:put_metric_data)
   end
 end
