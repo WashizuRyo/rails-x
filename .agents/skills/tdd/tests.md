@@ -24,6 +24,27 @@ Characteristics:
 - Describes WHAT, not HOW
 - One logical assertion per test
 
+## Test Names
+
+Write names in English. Say who does what, on which screen, and what happens, so that nobody has to open the code.
+
+```ruby
+# BAD: Register what? What happens?
+it "can register"
+# GOOD
+it "sends a confirmation email when a visitor creates an account on the sign-up page"
+
+# BAD: Which user? Denied how?
+it "denies unconfirmed users"
+# GOOD
+it "returns a new user to the sign-in page when they sign in before opening the confirmation link"
+
+# BAD: Which three operations? What limit?
+it "stops after the other three operations"
+# GOOD: States the rule itself
+it "limits password resets, confirmation resends, email changes, and sign-ups to 3 per hour in total for the same address"
+```
+
 ## Bad Tests
 
 **Implementation-detail tests**: Coupled to internal structure.
