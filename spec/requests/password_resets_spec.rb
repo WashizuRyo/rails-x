@@ -54,6 +54,29 @@ RSpec.describe "パスワードの再設定", type: :request do
       expect(ActionMailer::Base.deliveries).to be_empty
     end
 
+    it "CloudFrontが知らせたアドレスからポート番号を除いて、利用者のアドレスにする" do
+      {
+        "203.0.113.9:50000" => "203.0.113.9",
+        "2001:db8:1:2::1:50000" => "2001:db8:1:2::1",
+        "2001:0db8:0001:0002:0000:0000:0000:0001:50000" => "2001:db8:1:2::1"
+      }.each do |header, address|
+        post user_password_path, params: { user: { email: "unknown@example.com" } },
+          headers: forwarded_for("198.51.100.1").merge("CloudFront-Viewer-Address" => header)
+
+        expect(request.remote_ip).to eq(address), "#{header} -> #{request.remote_ip}"
+      end
+    end
+
+    it "CloudFrontが知らせたアドレスがない、または正しくないときは、経由したサーバーの一覧からアドレスを決める" do
+      [ nil, "", "unknown", ":50000", "203.0.113.9", "203.0.113.999:50000", "203.0.113.9/8:50000", "fe80::1%eth0:50000" ].each do |header|
+        post user_password_path, params: { user: { email: "" } },
+          headers: forwarded_for("203.0.113.9").merge("CloudFront-Viewer-Address" => header).compact
+
+        expect(response).to redirect_to(new_user_session_path), "#{header.inspect} -> #{response.status}"
+        expect(request.remote_ip).to eq("192.0.2.10"), "#{header.inspect} -> #{request.remote_ip}"
+      end
+    end
+
     context "同じ宛先に1時間に3回送ったあと" do
       before do
         3.times { post user_password_path, params: { user: { email: user.email } } }
@@ -95,45 +118,37 @@ RSpec.describe "パスワードの再設定", type: :request do
       end
     end
 
-    context "未登録の宛先に1時間に3回送ったあと" do
-      before { 3.times { post user_password_path, params: { user: { email: "unknown@example.com" } } } }
+    it "未登録の宛先でも、1時間に3回送ったあとの4回目は、登録済みの宛先と同じ案内を出す" do
+      3.times { post user_password_path, params: { user: { email: "unknown@example.com" } } }
 
-      it "4回目は、登録済みの宛先と同じ案内を出す" do
-        post user_password_path, params: { user: { email: "unknown@example.com" } }
+      post user_password_path, params: { user: { email: "unknown@example.com" } }
 
-        expect(response).to redirect_to(new_user_password_path)
-        follow_redirect!
-        expect(response.parsed_body.at_css("[role=alert]").text).to eq(
-          "送信の回数が上限に達しました。しばらくしてからお試しください。"
-        )
-      end
+      expect(response).to redirect_to(new_user_password_path)
+      follow_redirect!
+      expect(response.parsed_body.at_css("[role=alert]").text).to eq(
+        "送信の回数が上限に達しました。しばらくしてからお試しください。"
+      )
     end
 
-    context "メールアドレスを空のまま1時間に3回送信したあと" do
-      before { 3.times { post user_password_path, params: { user: { email: "" } } } }
+    it "メールアドレスが空の送信は、1時間に3回したあとの4回目も、宛先の制限にかけずに通常の案内を出す" do
+      3.times { post user_password_path, params: { user: { email: "" } } }
 
-      it "4回目も、宛先の制限にかけずに通常の案内を出す" do
-        post user_password_path, params: { user: { email: " " } }
+      post user_password_path, params: { user: { email: " " } }
 
-        expect(response).to redirect_to(new_user_session_path)
-      end
+      expect(response).to redirect_to(new_user_session_path)
     end
 
-    context "同じ接続元から1時間に10回、別々の宛先に送ったあと" do
-      before do
-        10.times { |n| post user_password_path, params: { user: { email: "unknown#{n}@example.com" } } }
-      end
+    it "同じ接続元から1時間に10回、別々の宛先に送ったあとの11回目は、宛先を変えても送らず、入力画面に戻って案内を出す" do
+      10.times { |n| post user_password_path, params: { user: { email: "unknown#{n}@example.com" } } }
 
-      it "11回目は宛先を変えても送らず、入力画面に戻って案内を出す" do
-        post user_password_path, params: { user: { email: user.email } }
+      post user_password_path, params: { user: { email: user.email } }
 
-        expect(ActionMailer::Base.deliveries).to be_empty
-        expect(response).to redirect_to(new_user_password_path)
-        follow_redirect!
-        expect(response.parsed_body.at_css("[role=alert]").text).to eq(
-          "送信の回数が上限に達しました。しばらくしてからお試しください。"
-        )
-      end
+      expect(ActionMailer::Base.deliveries).to be_empty
+      expect(response).to redirect_to(new_user_password_path)
+      follow_redirect!
+      expect(response.parsed_body.at_css("[role=alert]").text).to eq(
+        "送信の回数が上限に達しました。しばらくしてからお試しください。"
+      )
     end
 
     context "同じIPv4から1時間に10回送ったあと" do
@@ -142,6 +157,29 @@ RSpec.describe "パスワードの再設定", type: :request do
           post user_password_path, params: { user: { email: "unknown#{n}@example.com" } },
             headers: forwarded_for("203.0.113.9")
         end
+      end
+
+      it "同じCloudFrontのアドレスを通る、別の利用者からは送る" do
+        post user_password_path, params: { user: { email: user.email } },
+          headers: forwarded_for("203.0.113.10")
+
+        expect(ActionMailer::Base.deliveries.sole.to).to eq([ "user@example.com" ])
+      end
+
+      it "ポート番号が変わっても、同じ利用者として数える" do
+        post user_password_path, params: { user: { email: user.email } },
+          headers: forwarded_for("203.0.113.9", port: 50001)
+
+        expect(ActionMailer::Base.deliveries).to be_empty
+        expect(response).to redirect_to(new_user_password_path)
+      end
+
+      it "X-Forwarded-Forを偽っても、同じ利用者として数える" do
+        post user_password_path, params: { user: { email: user.email } },
+          headers: forwarded_for("203.0.113.9").merge("X-Forwarded-For" => "1.2.3.4, 203.0.113.9, 192.0.2.11, 172.18.0.2")
+
+        expect(ActionMailer::Base.deliveries).to be_empty
+        expect(response).to redirect_to(new_user_password_path)
       end
 
       it "IPv6の形で書かれた同じIPv4からも送らない" do
@@ -178,10 +216,14 @@ RSpec.describe "パスワードの再設定", type: :request do
     end
   end
 
-  # The address list as Rails receives it. Each proxy adds the address that connected to it:
-  # CloudFront adds the visitor, kamal-proxy adds CloudFront, and Thruster adds kamal-proxy.
-  def forwarded_for(visitor_ip)
-    { "X-Forwarded-For" => "#{visitor_ip}, 10.0.1.5, 172.18.0.2" }
+  # The headers as Rails receives them. CloudFront connects from a public address,
+  # so the address list alone does not tell Rails which address is the visitor's.
+  # CloudFront adds the visitor to the list, kamal-proxy adds CloudFront, and Thruster adds kamal-proxy.
+  def forwarded_for(visitor_ip, port: 50000)
+    {
+      "X-Forwarded-For" => "#{visitor_ip}, 192.0.2.10, 172.18.0.2",
+      "CloudFront-Viewer-Address" => "#{visitor_ip}:#{port}"
+    }
   end
 
   describe "PUT /users/password" do

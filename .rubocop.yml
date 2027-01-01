@@ -7,6 +7,7 @@ require:
   - ./config/rubocop/request_path_helper.rb
   - ./config/rubocop/request_spec_get_only.rb
   - ./config/rubocop/request_spec_structure.rb
+  - ./config/rubocop/single_example_context.rb
 
 plugins:
   - rubocop-erb
@@ -55,3 +56,8 @@ RailsX/RequestSpecStructure:
   Enabled: true
   Include:
     - 'spec/requests/**/*_spec.rb'
+
+RailsX/SingleExampleContext:
+  Enabled: true
+  Include:
+    - 'spec/**/*_spec.rb'

@@ -5,14 +5,12 @@ RSpec.describe "ポスト", type: :request do
   let(:other_user) { create_confirmed_user(email: "other@example.com") }
 
   describe "POST /posts" do
-    context "未ログインの場合" do
-      it "投稿するとログイン画面へ移動する" do
-        expect {
-          post posts_path, params: { post: { body: "未ログインの投稿" } }
-        }.not_to change { user.posts.count }
+    it "未ログインで投稿するとログイン画面へ移動する" do
+      expect {
+        post posts_path, params: { post: { body: "未ログインの投稿" } }
+      }.not_to change { user.posts.count }
 
-        expect(response).to redirect_to(new_user_session_path)
-      end
+      expect(response).to redirect_to(new_user_session_path)
     end
 
     context "ログイン済みの場合" do
@@ -99,14 +97,12 @@ RSpec.describe "ポスト", type: :request do
   end
 
   describe "GET /posts/:id/edit" do
-    context "未ログインの場合" do
-      it "編集画面を開くとログイン画面へ移動する" do
-        own_post = user.posts.create!(body: "元の本文")
+    it "未ログインで編集画面を開くとログイン画面へ移動する" do
+      own_post = user.posts.create!(body: "元の本文")
 
-        get edit_post_path(own_post)
+      get edit_post_path(own_post)
 
-        expect(response).to redirect_to(new_user_session_path)
-      end
+      expect(response).to redirect_to(new_user_session_path)
     end
 
     context "ログイン済みの場合" do
@@ -187,16 +183,14 @@ RSpec.describe "ポスト", type: :request do
   end
 
   describe "PATCH /posts/:id" do
-    context "未ログインの場合" do
-      it "編集を保存しても本文は変わらずログイン画面へ移動する" do
-        own_post = user.posts.create!(body: "元の本文")
+    it "未ログインで編集を保存しても本文は変わらずログイン画面へ移動する" do
+      own_post = user.posts.create!(body: "元の本文")
 
-        expect {
-          patch post_path(own_post), params: { post: { body: "変更後の本文" } }
-        }.not_to change { own_post.reload.body }
+      expect {
+        patch post_path(own_post), params: { post: { body: "変更後の本文" } }
+      }.not_to change { own_post.reload.body }
 
-        expect(response).to redirect_to(new_user_session_path)
-      end
+      expect(response).to redirect_to(new_user_session_path)
     end
 
     context "ログイン済みの場合" do
@@ -318,16 +312,14 @@ RSpec.describe "ポスト", type: :request do
   end
 
   describe "DELETE /posts/:id" do
-    context "未ログインの場合" do
-      it "削除してもポストが残り、ログイン画面へ移動する" do
-        own_post = user.posts.create!(body: "未ログイン時に残る投稿")
+    it "未ログインで削除してもポストが残り、ログイン画面へ移動する" do
+      own_post = user.posts.create!(body: "未ログイン時に残る投稿")
 
-        expect {
-          delete post_path(own_post)
-        }.not_to change { user.posts.count }
+      expect {
+        delete post_path(own_post)
+      }.not_to change { user.posts.count }
 
-        expect(response).to redirect_to(new_user_session_path)
-      end
+      expect(response).to redirect_to(new_user_session_path)
     end
 
     context "ログイン済みの場合" do

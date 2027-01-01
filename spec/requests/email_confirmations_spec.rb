@@ -28,34 +28,28 @@ RSpec.describe "メールアドレスの確認", type: :request do
       expect_limit_message
     end
 
-    context "ほかの3つの操作で、同じ宛先に1回ずつ送ったあと" do
-      before do
-        create_confirmed_user(email: "old@example.com")
-        request_password_reset("target@example.com")
-        resend_confirmation("target@example.com")
-        log_in_and_change_email("target@example.com")
-        ActionMailer::Base.deliveries.clear
-      end
+    it "ほかの3つの操作で、同じ宛先に1回ずつ送ったあとは、同じ宛先には送らず、案内を出す" do
+      create_confirmed_user(email: "old@example.com")
+      request_password_reset("target@example.com")
+      resend_confirmation("target@example.com")
+      log_in_and_change_email("target@example.com")
+      ActionMailer::Base.deliveries.clear
 
-      it "同じ宛先には送らず、案内を出す" do
-        sign_up("target@example.com")
+      sign_up("target@example.com")
 
-        expect(ActionMailer::Base.deliveries).to be_empty
-        expect(response).to redirect_to(new_user_registration_path)
-        expect_limit_message
-      end
+      expect(ActionMailer::Base.deliveries).to be_empty
+      expect(response).to redirect_to(new_user_registration_path)
+      expect_limit_message
     end
 
-    context "4つの操作を合わせて、同じ接続元から10回送ったあと" do
-      before { use_up_visitor_limit }
+    it "4つの操作を合わせて、同じ接続元から10回送ったあとは、別の宛先にも送らず、案内を出す" do
+      use_up_visitor_limit
 
-      it "別の宛先にも送らず、案内を出す" do
-        sign_up("another@example.com")
+      sign_up("another@example.com")
 
-        expect(ActionMailer::Base.deliveries).to be_empty
-        expect(response).to redirect_to(new_user_registration_path)
-        expect_limit_message
-      end
+      expect(ActionMailer::Base.deliveries).to be_empty
+      expect(response).to redirect_to(new_user_registration_path)
+      expect_limit_message
     end
 
     it "メールアドレスがない、または形が正しくないリクエストでは、エラーの付いた登録画面を出す" do
@@ -194,34 +188,28 @@ RSpec.describe "メールアドレスの確認", type: :request do
       )
     end
 
-    context "ほかの3つの操作で、同じ宛先に1回ずつ送ったあと" do
-      before do
-        create_confirmed_user(email: "old@example.com")
-        request_password_reset("target@example.com")
-        sign_up("target@example.com")
-        log_in_and_change_email("target@example.com")
-        ActionMailer::Base.deliveries.clear
-      end
+    it "ほかの3つの操作で、同じ宛先に1回ずつ送ったあとは、同じ宛先には送らず、案内を出す" do
+      create_confirmed_user(email: "old@example.com")
+      request_password_reset("target@example.com")
+      sign_up("target@example.com")
+      log_in_and_change_email("target@example.com")
+      ActionMailer::Base.deliveries.clear
 
-      it "同じ宛先には送らず、案内を出す" do
-        resend_confirmation("target@example.com")
+      resend_confirmation("target@example.com")
 
-        expect(ActionMailer::Base.deliveries).to be_empty
-        expect(response).to redirect_to(new_user_confirmation_path)
-        expect_limit_message
-      end
+      expect(ActionMailer::Base.deliveries).to be_empty
+      expect(response).to redirect_to(new_user_confirmation_path)
+      expect_limit_message
     end
 
-    context "4つの操作を合わせて、同じ接続元から10回送ったあと" do
-      before { use_up_visitor_limit }
+    it "4つの操作を合わせて、同じ接続元から10回送ったあとは、別の宛先にも送らず、案内を出す" do
+      use_up_visitor_limit
 
-      it "別の宛先にも送らず、案内を出す" do
-        resend_confirmation("another@example.com")
+      resend_confirmation("another@example.com")
 
-        expect(ActionMailer::Base.deliveries).to be_empty
-        expect(response).to redirect_to(new_user_confirmation_path)
-        expect_limit_message
-      end
+      expect(ActionMailer::Base.deliveries).to be_empty
+      expect(response).to redirect_to(new_user_confirmation_path)
+      expect_limit_message
     end
 
     it "メールアドレスがない、または形が正しくないリクエストでも、通常の案内を出す" do
@@ -299,33 +287,27 @@ RSpec.describe "メールアドレスの確認", type: :request do
       expect(signed_in_email).to eq("old@example.com")
     end
 
-    context "ほかの3つの操作で、同じ宛先に1回ずつ送ったあと" do
-      before do
-        request_password_reset("target@example.com")
-        sign_up("target@example.com")
-        resend_confirmation("target@example.com")
-        ActionMailer::Base.deliveries.clear
-      end
+    it "ほかの3つの操作で、同じ宛先に1回ずつ送ったあとは、同じ宛先には送らず、案内を出す" do
+      request_password_reset("target@example.com")
+      sign_up("target@example.com")
+      resend_confirmation("target@example.com")
+      ActionMailer::Base.deliveries.clear
 
-      it "同じ宛先には送らず、案内を出す" do
-        log_in_and_change_email("target@example.com")
+      log_in_and_change_email("target@example.com")
 
-        expect(ActionMailer::Base.deliveries).to be_empty
-        expect(response).to redirect_to(edit_user_registration_path)
-        expect_limit_message
-      end
+      expect(ActionMailer::Base.deliveries).to be_empty
+      expect(response).to redirect_to(edit_user_registration_path)
+      expect_limit_message
     end
 
-    context "4つの操作を合わせて、同じ接続元から10回送ったあと" do
-      before { use_up_visitor_limit }
+    it "4つの操作を合わせて、同じ接続元から10回送ったあとは、別の宛先にも送らず、案内を出す" do
+      use_up_visitor_limit
 
-      it "別の宛先にも送らず、案内を出す" do
-        log_in_and_change_email("another@example.com")
+      log_in_and_change_email("another@example.com")
 
-        expect(ActionMailer::Base.deliveries).to be_empty
-        expect(response).to redirect_to(edit_user_registration_path)
-        expect_limit_message
-      end
+      expect(ActionMailer::Base.deliveries).to be_empty
+      expect(response).to redirect_to(edit_user_registration_path)
+      expect_limit_message
     end
 
     it "メールアドレスがない、または形が正しくないリクエストでは、エラーの付いた編集画面を出す" do
@@ -338,34 +320,28 @@ RSpec.describe "メールアドレスの確認", type: :request do
   end
 
   describe "POST /users/password" do
-    context "ほかの3つの操作で、同じ宛先に1回ずつ送ったあと" do
-      before do
-        create_confirmed_user(email: "old@example.com")
-        sign_up("target@example.com")
-        resend_confirmation("target@example.com")
-        log_in_and_change_email("target@example.com")
-        ActionMailer::Base.deliveries.clear
-      end
+    it "ほかの3つの操作で、同じ宛先に1回ずつ送ったあとは、同じ宛先には送らず、案内を出す" do
+      create_confirmed_user(email: "old@example.com")
+      sign_up("target@example.com")
+      resend_confirmation("target@example.com")
+      log_in_and_change_email("target@example.com")
+      ActionMailer::Base.deliveries.clear
 
-      it "同じ宛先には送らず、案内を出す" do
-        request_password_reset("target@example.com")
+      request_password_reset("target@example.com")
 
-        expect(ActionMailer::Base.deliveries).to be_empty
-        expect(response).to redirect_to(new_user_password_path)
-        expect_limit_message
-      end
+      expect(ActionMailer::Base.deliveries).to be_empty
+      expect(response).to redirect_to(new_user_password_path)
+      expect_limit_message
     end
 
-    context "4つの操作を合わせて、同じ接続元から10回送ったあと" do
-      before { use_up_visitor_limit }
+    it "4つの操作を合わせて、同じ接続元から10回送ったあとは、別の宛先にも送らず、案内を出す" do
+      use_up_visitor_limit
 
-      it "別の宛先にも送らず、案内を出す" do
-        request_password_reset("another@example.com")
+      request_password_reset("another@example.com")
 
-        expect(ActionMailer::Base.deliveries).to be_empty
-        expect(response).to redirect_to(new_user_password_path)
-        expect_limit_message
-      end
+      expect(ActionMailer::Base.deliveries).to be_empty
+      expect(response).to redirect_to(new_user_password_path)
+      expect_limit_message
     end
   end
 

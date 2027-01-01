@@ -6,18 +6,16 @@ RSpec.describe "/", type: :request do
   let(:page) { Nokogiri::HTML5(response.body) }
 
   describe "GET /" do
-    context "未ログインの場合" do
-      it "ログインとサインアップの案内を表示し、フォームやポストを表示しない" do
-        user.posts.create!(body: "ログインすると読める投稿")
+    it "未ログインならログインとサインアップの案内を表示し、フォームやポストを表示しない" do
+      user.posts.create!(body: "ログインすると読める投稿")
 
-        get root_path
+      get root_path
 
-        expect(page.at_css("textarea")).to be_nil
-        expect(page.at_css("main > section")).to be_nil
-        expect(page.at_css(".post-body")).to be_nil
-        expect(page.at_css("a[href='#{new_user_session_path}']").text).to eq("ログイン")
-        expect(page.at_css("a[href='#{new_user_registration_path}']").text).to eq("サインアップ")
-      end
+      expect(page.at_css("textarea")).to be_nil
+      expect(page.at_css("main > section")).to be_nil
+      expect(page.at_css(".post-body")).to be_nil
+      expect(page.at_css("a[href='#{new_user_session_path}']").text).to eq("ログイン")
+      expect(page.at_css("a[href='#{new_user_registration_path}']").text).to eq("サインアップ")
     end
 
     context "ログイン済みの場合" do
