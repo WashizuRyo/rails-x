@@ -67,3 +67,5 @@ gem "aws-actionmailer-ses", "~> 1.2"
 
 # Save database backups to Amazon S3
 gem "aws-sdk-s3", "~> 1", require: false
+# Record successful daily backups in Amazon CloudWatch
+gem "aws-sdk-cloudwatch", "~> 1", require: false
