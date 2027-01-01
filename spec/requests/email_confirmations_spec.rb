@@ -7,7 +7,9 @@ RSpec.describe "メールアドレスの確認", type: :request do
 
   describe "POST /users" do
     it "登録したアドレスに、日本語の確認メールを送る" do
-      sign_up("new-user@example.com")
+      post user_registration_path, params: {
+        user: { email: "new-user@example.com", password: "password123", password_confirmation: "password123" }
+      }
 
       mail = ActionMailer::Base.deliveries.sole
       expect(mail.to).to eq([ "new-user@example.com" ])
@@ -18,52 +20,94 @@ RSpec.describe "メールアドレスの確認", type: :request do
     end
 
     it "同じ接続元からの11回目の登録では、利用者を作らず、確認メールも送らない" do
-      10.times { |n| sign_up("new-user#{n}@example.com") }
+      10.times do |n|
+        post user_registration_path, params: {
+          user: { email: "new-user#{n}@example.com", password: "password123", password_confirmation: "password123" }
+        }
+      end
       ActionMailer::Base.deliveries.clear
 
-      expect { sign_up("new-user10@example.com") }.not_to change(User, :count)
+      expect {
+        post user_registration_path, params: {
+          user: { email: "new-user10@example.com", password: "password123", password_confirmation: "password123" }
+        }
+      }.not_to change(User, :count)
 
       expect(ActionMailer::Base.deliveries).to be_empty
       expect(response).to redirect_to(new_user_registration_path)
-      expect_limit_message
+      follow_redirect!
+      expect(response.parsed_body.at_css("[role=alert]").text).to eq(
+        "送信の回数が上限に達しました。しばらくしてからお試しください。"
+      )
     end
 
     it "同じCloudFrontのアドレスを通る利用者でも、接続元ごとに分けて数える" do
-      10.times { |n| sign_up("new-user#{n}@example.com", headers: forwarded_for("203.0.113.9")) }
+      10.times do |n|
+        post user_registration_path, headers: forwarded_for("203.0.113.9"), params: {
+          user: { email: "new-user#{n}@example.com", password: "password123", password_confirmation: "password123" }
+        }
+      end
       ActionMailer::Base.deliveries.clear
 
-      sign_up("same-visitor@example.com", headers: forwarded_for("203.0.113.9"))
-      sign_up("other-visitor@example.com", headers: forwarded_for("203.0.113.10"))
+      post user_registration_path, headers: forwarded_for("203.0.113.9"), params: {
+        user: { email: "same-visitor@example.com", password: "password123", password_confirmation: "password123" }
+      }
+      post user_registration_path, headers: forwarded_for("203.0.113.10"), params: {
+        user: { email: "other-visitor@example.com", password: "password123", password_confirmation: "password123" }
+      }
 
       expect(ActionMailer::Base.deliveries.sole.to).to eq([ "other-visitor@example.com" ])
     end
 
     it "ほかの3つの操作で、同じ宛先に1回ずつ送ったあとは、同じ宛先には送らず、案内を出す" do
       create_confirmed_user(email: "old@example.com")
-      request_password_reset("target@example.com")
-      resend_confirmation("target@example.com")
-      log_in_and_change_email("target@example.com")
+      post user_password_path, params: { user: { email: "target@example.com" } }
+      post user_confirmation_path, params: { user: { email: "target@example.com" } }
+      post user_session_path, params: { user: { email: "old@example.com", password: "password123" } }
+      put user_registration_path, params: { user: { email: "target@example.com", current_password: "password123" } }
       ActionMailer::Base.deliveries.clear
 
-      sign_up("target@example.com")
+      delete destroy_user_session_path
+      post user_registration_path, params: {
+        user: { email: "target@example.com", password: "password123", password_confirmation: "password123" }
+      }
 
       expect(ActionMailer::Base.deliveries).to be_empty
       expect(response).to redirect_to(new_user_registration_path)
-      expect_limit_message
+      follow_redirect!
+      expect(response.parsed_body.at_css("[role=alert]").text).to eq(
+        "送信の回数が上限に達しました。しばらくしてからお試しください。"
+      )
     end
 
     it "4つの操作を合わせて、同じ接続元から10回送ったあとは、別の宛先にも送らず、案内を出す" do
-      use_up_visitor_limit
+      create_confirmed_user(email: "old@example.com")
+      3.times { |n| post user_password_path, params: { user: { email: "reset#{n}@example.com" } } }
+      3.times do |n|
+        post user_registration_path, params: {
+          user: { email: "sign-up#{n}@example.com", password: "password123", password_confirmation: "password123" }
+        }
+      end
+      2.times { |n| post user_confirmation_path, params: { user: { email: "resend#{n}@example.com" } } }
+      post user_session_path, params: { user: { email: "old@example.com", password: "password123" } }
+      2.times { |n| put user_registration_path, params: { user: { email: "change#{n}@example.com", current_password: "password123" } } }
+      ActionMailer::Base.deliveries.clear
 
-      sign_up("another@example.com")
+      delete destroy_user_session_path
+      post user_registration_path, params: {
+        user: { email: "another@example.com", password: "password123", password_confirmation: "password123" }
+      }
 
       expect(ActionMailer::Base.deliveries).to be_empty
       expect(response).to redirect_to(new_user_registration_path)
-      expect_limit_message
+      follow_redirect!
+      expect(response.parsed_body.at_css("[role=alert]").text).to eq(
+        "送信の回数が上限に達しました。しばらくしてからお試しください。"
+      )
     end
 
     it "メールアドレスがない、または形が正しくないリクエストでは、エラーの付いた登録画面を出す" do
-      malformed_params.each do |params|
+      [ {}, { user: "text" }, { user: { email: [ "a@example.com" ] } }, { user: { email: { a: "b" } } } ].each do |params|
         post user_registration_path, params: params
 
         expect(response).to have_http_status(:unprocessable_content), "params: #{params}"
@@ -73,52 +117,94 @@ RSpec.describe "メールアドレスの確認", type: :request do
 
   describe "POST /users/sign_in" do
     it "リンクを開くまでは、正しいパスワードでもログインできない" do
-      sign_up("new-user@example.com")
+      post user_registration_path, params: {
+        user: { email: "new-user@example.com", password: "password123", password_confirmation: "password123" }
+      }
 
-      log_in("new-user@example.com")
+      post user_session_path, params: { user: { email: "new-user@example.com", password: "password123" } }
 
       expect(response).to redirect_to(new_user_session_path)
       follow_redirect!
       expect(response.parsed_body.at_css("[role=alert]").text).to eq(
         "You have to confirm your email address before continuing."
       )
-      expect(signed_in_email).to be_nil
+      get edit_user_registration_path
+      expect(response).to redirect_to(new_user_session_path)
+    end
+
+    it "リンクを開いたあとは、ログインできる" do
+      post user_registration_path, params: {
+        user: { email: "new-user@example.com", password: "password123", password_confirmation: "password123" }
+      }
+      url = URI.parse(ActionMailer::Base.deliveries.last.text_part.decoded[%r{https?://\S+}])
+      expect(url.path).to eq(user_confirmation_path)
+      token = Rack::Utils.parse_query(url.query).fetch("confirmation_token")
+      get user_confirmation_path(confirmation_token: token)
+
+      post user_session_path, params: { user: { email: "new-user@example.com", password: "password123" } }
+
+      get edit_user_registration_path
+      expect(response.parsed_body.at_css("input[name='user[email]']")["value"]).to eq("new-user@example.com")
+    end
+
+    it "3日を過ぎたリンクを開いても、ログインできない" do
+      post user_registration_path, params: {
+        user: { email: "new-user@example.com", password: "password123", password_confirmation: "password123" }
+      }
+
+      travel 3.days + 1.minute do
+        url = URI.parse(ActionMailer::Base.deliveries.last.text_part.decoded[%r{https?://\S+}])
+        expect(url.path).to eq(user_confirmation_path)
+        token = Rack::Utils.parse_query(url.query).fetch("confirmation_token")
+        get user_confirmation_path(confirmation_token: token)
+
+        post user_session_path, params: { user: { email: "new-user@example.com", password: "password123" } }
+
+        get edit_user_registration_path
+        expect(response).to redirect_to(new_user_session_path)
+      end
     end
   end
 
   describe "GET /users/confirmation" do
-    it "リンクを開くと、ログインせずにログイン画面に移り、そこからログインできる" do
-      sign_up("new-user@example.com")
+    it "リンクを開くと、ログインせずにログイン画面に移る" do
+      User.create!(email: "new-user@example.com", password: "password123")
 
-      get user_confirmation_path(confirmation_token:)
+      url = URI.parse(ActionMailer::Base.deliveries.last.text_part.decoded[%r{https?://\S+}])
+      expect(url.path).to eq(user_confirmation_path)
+      token = Rack::Utils.parse_query(url.query).fetch("confirmation_token")
+      get user_confirmation_path(confirmation_token: token)
 
       expect(response).to redirect_to(new_user_session_path)
       follow_redirect!
       expect(response.parsed_body.at_css("[role=status]").text).to eq(
         "Your email address has been successfully confirmed."
       )
-      expect(signed_in_email).to be_nil
-
-      log_in("new-user@example.com")
-
-      expect(signed_in_email).to eq("new-user@example.com")
+      get edit_user_registration_path
+      expect(response).to redirect_to(new_user_session_path)
     end
 
     it "3日以内のリンクでは確認できる" do
-      sign_up("new-user@example.com")
+      User.create!(email: "new-user@example.com", password: "password123")
 
       travel 3.days - 1.minute do
-        get user_confirmation_path(confirmation_token:)
+        url = URI.parse(ActionMailer::Base.deliveries.last.text_part.decoded[%r{https?://\S+}])
+        expect(url.path).to eq(user_confirmation_path)
+        token = Rack::Utils.parse_query(url.query).fetch("confirmation_token")
+        get user_confirmation_path(confirmation_token: token)
       end
 
       expect(response).to redirect_to(new_user_session_path)
     end
 
     it "3日を過ぎたリンクでは確認できず、エラーと一緒に日本語の再送画面を出す" do
-      sign_up("new-user@example.com")
+      User.create!(email: "new-user@example.com", password: "password123")
 
       travel 3.days + 1.minute do
-        get user_confirmation_path(confirmation_token:)
+        url = URI.parse(ActionMailer::Base.deliveries.last.text_part.decoded[%r{https?://\S+}])
+        expect(url.path).to eq(user_confirmation_path)
+        token = Rack::Utils.parse_query(url.query).fetch("confirmation_token")
+        get user_confirmation_path(confirmation_token: token)
 
         page = response.parsed_body
         expect(page.at_css("[role=alert]").text).to include(
@@ -126,16 +212,15 @@ RSpec.describe "メールアドレスの確認", type: :request do
         )
         expect(page.at_css("h1").text).to eq("確認メールの再送")
         expect(page.at_css("form[action='/users/confirmation'] input[name='user[email]']")["value"]).to eq("new-user@example.com")
-
-        log_in("new-user@example.com")
-        expect(signed_in_email).to be_nil
       end
     end
   end
 
   describe "POST /users/confirmation" do
     it "ログイン画面のリンクから再送画面を開き、送り直したリンクで確認できる" do
-      sign_up("new-user@example.com")
+      post user_registration_path, params: {
+        user: { email: "new-user@example.com", password: "password123", password_confirmation: "password123" }
+      }
       ActionMailer::Base.deliveries.clear
 
       travel 3.days + 1.minute do
@@ -146,20 +231,26 @@ RSpec.describe "メールアドレスの確認", type: :request do
         expect(response.parsed_body.at_css("h1").text).to eq("確認メールの再送")
         expect(response.parsed_body.at_css("main form")["action"]).to eq(user_confirmation_path)
 
-        resend_confirmation("new-user@example.com")
-        get user_confirmation_path(confirmation_token:)
-        log_in("new-user@example.com")
+        post user_confirmation_path, params: { user: { email: "new-user@example.com" } }
+        url = URI.parse(ActionMailer::Base.deliveries.last.text_part.decoded[%r{https?://\S+}])
+        expect(url.path).to eq(user_confirmation_path)
+        token = Rack::Utils.parse_query(url.query).fetch("confirmation_token")
+        get user_confirmation_path(confirmation_token: token)
+        post user_session_path, params: { user: { email: "new-user@example.com", password: "password123" } }
 
-        expect(signed_in_email).to eq("new-user@example.com")
+        get edit_user_registration_path
+        expect(response.parsed_body.at_css("input[name='user[email]']")["value"]).to eq("new-user@example.com")
       end
     end
 
     it "未登録、確認済み、未確認のどのアドレスでも、ログイン画面に移って同じ案内を出す" do
       create_confirmed_user(email: "confirmed@example.com")
-      sign_up("unconfirmed@example.com")
+      post user_registration_path, params: {
+        user: { email: "unconfirmed@example.com", password: "password123", password_confirmation: "password123" }
+      }
 
       %w[unknown@example.com confirmed@example.com unconfirmed@example.com].each do |email|
-        resend_confirmation(email)
+        post user_confirmation_path, params: { user: { email: } }
 
         expect(response).to redirect_to(new_user_session_path), email
         follow_redirect!
@@ -170,24 +261,30 @@ RSpec.describe "メールアドレスの確認", type: :request do
     end
 
     it "同じ宛先への4回目の再送では送らず、再送画面に戻って案内を出す" do
-      sign_up("new-user@example.com")
-      2.times { resend_confirmation("new-user@example.com") }
+      post user_registration_path, params: {
+        user: { email: "new-user@example.com", password: "password123", password_confirmation: "password123" }
+      }
+      2.times { post user_confirmation_path, params: { user: { email: "new-user@example.com" } } }
       ActionMailer::Base.deliveries.clear
 
-      resend_confirmation("new-user@example.com")
+      post user_confirmation_path, params: { user: { email: "new-user@example.com" } }
 
       expect(ActionMailer::Base.deliveries).to be_empty
       expect(response).to redirect_to(new_user_confirmation_path)
-      expect_limit_message
+      follow_redirect!
+      expect(response.parsed_body.at_css("[role=alert]").text).to eq(
+        "送信の回数が上限に達しました。しばらくしてからお試しください。"
+      )
     end
 
     it "変更を待っているアドレスには、元のアドレスで再送しても、合わせて1時間に3回までしか送らない" do
       create_confirmed_user(email: "old@example.com")
-      log_in_and_change_email("new@example.com")
+      post user_session_path, params: { user: { email: "old@example.com", password: "password123" } }
+      put user_registration_path, params: { user: { email: "new@example.com", current_password: "password123" } }
       delete destroy_user_session_path
 
-      2.times { resend_confirmation("new@example.com") }
-      resend_confirmation("old@example.com")
+      2.times { post user_confirmation_path, params: { user: { email: "new@example.com" } } }
+      post user_confirmation_path, params: { user: { email: "old@example.com" } }
 
       expect(ActionMailer::Base.deliveries.map(&:to)).to eq([ [ "new@example.com" ] ] * 3)
       # The visitor must not learn from the answer that the address has a pending change.
@@ -200,30 +297,49 @@ RSpec.describe "メールアドレスの確認", type: :request do
 
     it "ほかの3つの操作で、同じ宛先に1回ずつ送ったあとは、同じ宛先には送らず、案内を出す" do
       create_confirmed_user(email: "old@example.com")
-      request_password_reset("target@example.com")
-      sign_up("target@example.com")
-      log_in_and_change_email("target@example.com")
+      post user_password_path, params: { user: { email: "target@example.com" } }
+      post user_registration_path, params: {
+        user: { email: "target@example.com", password: "password123", password_confirmation: "password123" }
+      }
+      post user_session_path, params: { user: { email: "old@example.com", password: "password123" } }
+      put user_registration_path, params: { user: { email: "target@example.com", current_password: "password123" } }
       ActionMailer::Base.deliveries.clear
 
-      resend_confirmation("target@example.com")
+      post user_confirmation_path, params: { user: { email: "target@example.com" } }
 
       expect(ActionMailer::Base.deliveries).to be_empty
       expect(response).to redirect_to(new_user_confirmation_path)
-      expect_limit_message
+      follow_redirect!
+      expect(response.parsed_body.at_css("[role=alert]").text).to eq(
+        "送信の回数が上限に達しました。しばらくしてからお試しください。"
+      )
     end
 
     it "4つの操作を合わせて、同じ接続元から10回送ったあとは、別の宛先にも送らず、案内を出す" do
-      use_up_visitor_limit
+      create_confirmed_user(email: "old@example.com")
+      3.times { |n| post user_password_path, params: { user: { email: "reset#{n}@example.com" } } }
+      3.times do |n|
+        post user_registration_path, params: {
+          user: { email: "sign-up#{n}@example.com", password: "password123", password_confirmation: "password123" }
+        }
+      end
+      2.times { |n| post user_confirmation_path, params: { user: { email: "resend#{n}@example.com" } } }
+      post user_session_path, params: { user: { email: "old@example.com", password: "password123" } }
+      2.times { |n| put user_registration_path, params: { user: { email: "change#{n}@example.com", current_password: "password123" } } }
+      ActionMailer::Base.deliveries.clear
 
-      resend_confirmation("another@example.com")
+      post user_confirmation_path, params: { user: { email: "another@example.com" } }
 
       expect(ActionMailer::Base.deliveries).to be_empty
       expect(response).to redirect_to(new_user_confirmation_path)
-      expect_limit_message
+      follow_redirect!
+      expect(response.parsed_body.at_css("[role=alert]").text).to eq(
+        "送信の回数が上限に達しました。しばらくしてからお試しください。"
+      )
     end
 
     it "メールアドレスがない、または形が正しくないリクエストでも、通常の案内を出す" do
-      malformed_params.each do |params|
+      [ {}, { user: "text" }, { user: { email: [ "a@example.com" ] } }, { user: { email: { a: "b" } } } ].each do |params|
         post user_confirmation_path, params: params
 
         expect(response).to redirect_to(new_user_session_path), "params: #{params}"
@@ -234,52 +350,60 @@ RSpec.describe "メールアドレスの確認", type: :request do
   describe "PUT /users" do
     before do
       create_confirmed_user(email: "old@example.com")
-      log_in("old@example.com")
+      post user_session_path, params: { user: { email: "old@example.com", password: "password123" } }
     end
 
     it "新しいアドレスに確認メールを送り、リンクを開くまで元のアドレスのままにする" do
-      change_email("new@example.com")
+      put user_registration_path, params: { user: { email: "new@example.com", current_password: "password123" } }
 
       expect(ActionMailer::Base.deliveries.sole.to).to eq([ "new@example.com" ])
-      expect(signed_in_email).to eq("old@example.com")
+      get edit_user_registration_path
+      expect(response.parsed_body.at_css("input[name='user[email]']")["value"]).to eq("old@example.com")
 
       delete destroy_user_session_path
-      log_in("new@example.com")
-      expect(signed_in_email).to be_nil
-      log_in("old@example.com")
-      expect(signed_in_email).to eq("old@example.com")
+      post user_session_path, params: { user: { email: "new@example.com", password: "password123" } }
+      get edit_user_registration_path
+      expect(response).to redirect_to(new_user_session_path)
+      post user_session_path, params: { user: { email: "old@example.com", password: "password123" } }
+      get edit_user_registration_path
+      expect(response.parsed_body.at_css("input[name='user[email]']")["value"]).to eq("old@example.com")
     end
 
     it "新しいアドレスに届いたリンクを開くと、新しいアドレスに変わる" do
-      change_email("new@example.com")
+      put user_registration_path, params: { user: { email: "new@example.com", current_password: "password123" } }
       delete destroy_user_session_path
 
-      get user_confirmation_path(confirmation_token:)
+      url = URI.parse(ActionMailer::Base.deliveries.last.text_part.decoded[%r{https?://\S+}])
+      expect(url.path).to eq(user_confirmation_path)
+      token = Rack::Utils.parse_query(url.query).fetch("confirmation_token")
+      get user_confirmation_path(confirmation_token: token)
 
-      log_in("old@example.com")
-      expect(signed_in_email).to be_nil
-      log_in("new@example.com")
-      expect(signed_in_email).to eq("new@example.com")
+      post user_session_path, params: { user: { email: "old@example.com", password: "password123" } }
+      get edit_user_registration_path
+      expect(response).to redirect_to(new_user_session_path)
+      post user_session_path, params: { user: { email: "new@example.com", password: "password123" } }
+      get edit_user_registration_path
+      expect(response.parsed_body.at_css("input[name='user[email]']")["value"]).to eq("new@example.com")
     end
 
     it "アドレスを変えない更新は、送信の回数に数えない" do
-      11.times { change_email(" Old@Example.com ") }
+      11.times { put user_registration_path, params: { user: { email: " Old@Example.com ", current_password: "password123" } } }
       11.times { put user_registration_path, params: { user: { password: "", current_password: "password123" } } }
 
-      change_email("new@example.com")
+      put user_registration_path, params: { user: { email: "new@example.com", current_password: "password123" } }
 
       expect(ActionMailer::Base.deliveries.sole.to).to eq([ "new@example.com" ])
     end
 
     it "アドレスを空にして4回保存しても、宛先の制限にかけずに通常のエラーを出す" do
-      4.times { change_email(" ") }
+      4.times { put user_registration_path, params: { user: { email: " ", current_password: "password123" } } }
 
       expect(response).to have_http_status(:unprocessable_content)
       expect(response.parsed_body.at_css("[role=alert]").text).to include("Email can't be blank")
     end
 
     it "同じアドレスへの4回目の変更は、一緒に送ったパスワードも含めて何も保存しない" do
-      3.times { change_email("new@example.com") }
+      3.times { put user_registration_path, params: { user: { email: "new@example.com", current_password: "password123" } } }
       ActionMailer::Base.deliveries.clear
 
       put user_registration_path, params: {
@@ -291,37 +415,61 @@ RSpec.describe "メールアドレスの確認", type: :request do
 
       expect(ActionMailer::Base.deliveries).to be_empty
       expect(response).to redirect_to(edit_user_registration_path)
-      expect_limit_message
+      follow_redirect!
+      expect(response.parsed_body.at_css("[role=alert]").text).to eq(
+        "送信の回数が上限に達しました。しばらくしてからお試しください。"
+      )
       delete destroy_user_session_path
-      log_in("old@example.com")
-      expect(signed_in_email).to eq("old@example.com")
+      post user_session_path, params: { user: { email: "old@example.com", password: "password123" } }
+      get edit_user_registration_path
+      expect(response.parsed_body.at_css("input[name='user[email]']")["value"]).to eq("old@example.com")
     end
 
     it "ほかの3つの操作で、同じ宛先に1回ずつ送ったあとは、同じ宛先には送らず、案内を出す" do
-      request_password_reset("target@example.com")
-      sign_up("target@example.com")
-      resend_confirmation("target@example.com")
+      delete destroy_user_session_path
+      post user_password_path, params: { user: { email: "target@example.com" } }
+      post user_registration_path, params: {
+        user: { email: "target@example.com", password: "password123", password_confirmation: "password123" }
+      }
+      post user_confirmation_path, params: { user: { email: "target@example.com" } }
       ActionMailer::Base.deliveries.clear
 
-      log_in_and_change_email("target@example.com")
+      post user_session_path, params: { user: { email: "old@example.com", password: "password123" } }
+      put user_registration_path, params: { user: { email: "target@example.com", current_password: "password123" } }
 
       expect(ActionMailer::Base.deliveries).to be_empty
       expect(response).to redirect_to(edit_user_registration_path)
-      expect_limit_message
+      follow_redirect!
+      expect(response.parsed_body.at_css("[role=alert]").text).to eq(
+        "送信の回数が上限に達しました。しばらくしてからお試しください。"
+      )
     end
 
     it "4つの操作を合わせて、同じ接続元から10回送ったあとは、別の宛先にも送らず、案内を出す" do
-      use_up_visitor_limit
+      delete destroy_user_session_path
+      3.times { |n| post user_password_path, params: { user: { email: "reset#{n}@example.com" } } }
+      3.times do |n|
+        post user_registration_path, params: {
+          user: { email: "sign-up#{n}@example.com", password: "password123", password_confirmation: "password123" }
+        }
+      end
+      2.times { |n| post user_confirmation_path, params: { user: { email: "resend#{n}@example.com" } } }
+      post user_session_path, params: { user: { email: "old@example.com", password: "password123" } }
+      2.times { |n| put user_registration_path, params: { user: { email: "change#{n}@example.com", current_password: "password123" } } }
+      ActionMailer::Base.deliveries.clear
 
-      log_in_and_change_email("another@example.com")
+      put user_registration_path, params: { user: { email: "another@example.com", current_password: "password123" } }
 
       expect(ActionMailer::Base.deliveries).to be_empty
       expect(response).to redirect_to(edit_user_registration_path)
-      expect_limit_message
+      follow_redirect!
+      expect(response.parsed_body.at_css("[role=alert]").text).to eq(
+        "送信の回数が上限に達しました。しばらくしてからお試しください。"
+      )
     end
 
     it "メールアドレスがない、または形が正しくないリクエストでは、エラーの付いた編集画面を出す" do
-      malformed_params.each do |params|
+      [ {}, { user: "text" }, { user: { email: [ "a@example.com" ] } }, { user: { email: { a: "b" } } } ].each do |params|
         put user_registration_path, params: params
 
         expect(response).to have_http_status(:unprocessable_content), "params: #{params}"
@@ -332,88 +480,47 @@ RSpec.describe "メールアドレスの確認", type: :request do
   describe "POST /users/password" do
     it "ほかの3つの操作で、同じ宛先に1回ずつ送ったあとは、同じ宛先には送らず、案内を出す" do
       create_confirmed_user(email: "old@example.com")
-      sign_up("target@example.com")
-      resend_confirmation("target@example.com")
-      log_in_and_change_email("target@example.com")
+      post user_registration_path, params: {
+        user: { email: "target@example.com", password: "password123", password_confirmation: "password123" }
+      }
+      post user_confirmation_path, params: { user: { email: "target@example.com" } }
+      post user_session_path, params: { user: { email: "old@example.com", password: "password123" } }
+      put user_registration_path, params: { user: { email: "target@example.com", current_password: "password123" } }
       ActionMailer::Base.deliveries.clear
 
-      request_password_reset("target@example.com")
+      delete destroy_user_session_path
+      post user_password_path, params: { user: { email: "target@example.com" } }
 
       expect(ActionMailer::Base.deliveries).to be_empty
       expect(response).to redirect_to(new_user_password_path)
-      expect_limit_message
+      follow_redirect!
+      expect(response.parsed_body.at_css("[role=alert]").text).to eq(
+        "送信の回数が上限に達しました。しばらくしてからお試しください。"
+      )
     end
 
     it "4つの操作を合わせて、同じ接続元から10回送ったあとは、別の宛先にも送らず、案内を出す" do
-      use_up_visitor_limit
+      create_confirmed_user(email: "old@example.com")
+      3.times { |n| post user_password_path, params: { user: { email: "reset#{n}@example.com" } } }
+      3.times do |n|
+        post user_registration_path, params: {
+          user: { email: "sign-up#{n}@example.com", password: "password123", password_confirmation: "password123" }
+        }
+      end
+      2.times { |n| post user_confirmation_path, params: { user: { email: "resend#{n}@example.com" } } }
+      post user_session_path, params: { user: { email: "old@example.com", password: "password123" } }
+      2.times { |n| put user_registration_path, params: { user: { email: "change#{n}@example.com", current_password: "password123" } } }
+      ActionMailer::Base.deliveries.clear
 
-      request_password_reset("another@example.com")
+      delete destroy_user_session_path
+      post user_password_path, params: { user: { email: "another@example.com" } }
 
       expect(ActionMailer::Base.deliveries).to be_empty
       expect(response).to redirect_to(new_user_password_path)
-      expect_limit_message
+      follow_redirect!
+      expect(response.parsed_body.at_css("[role=alert]").text).to eq(
+        "送信の回数が上限に達しました。しばらくしてからお試しください。"
+      )
     end
-  end
-
-  def malformed_params
-    [ {}, { user: "text" }, { user: { email: [ "a@example.com" ] } }, { user: { email: { a: "b" } } } ]
-  end
-
-  def use_up_visitor_limit
-    create_confirmed_user(email: "old@example.com") unless User.exists?(email: "old@example.com")
-    3.times { |n| request_password_reset("reset#{n}@example.com") }
-    3.times { |n| sign_up("sign-up#{n}@example.com") }
-    2.times { |n| resend_confirmation("resend#{n}@example.com") }
-    2.times { |n| log_in_and_change_email("change#{n}@example.com") }
-    ActionMailer::Base.deliveries.clear
-  end
-
-  def sign_up(email, headers: {})
-    delete destroy_user_session_path
-    post user_registration_path, headers:, params: {
-      user: { email:, password: "password123", password_confirmation: "password123" }
-    }
-  end
-
-  def log_in(email)
-    post user_session_path, params: { user: { email:, password: "password123" } }
-  end
-
-  def resend_confirmation(email)
-    post user_confirmation_path, params: { user: { email: } }
-  end
-
-  def request_password_reset(email)
-    delete destroy_user_session_path
-    post user_password_path, params: { user: { email: } }
-  end
-
-  def log_in_and_change_email(email)
-    log_in("old@example.com")
-    change_email(email)
-  end
-
-  def change_email(email)
-    put user_registration_path, params: { user: { email:, current_password: "password123" } }
-  end
-
-  # The account page shows the address of the signed-in user, and redirects everyone else.
-  def signed_in_email
-    get edit_user_registration_path
-    response.parsed_body.at_css("input[name='user[email]']")&.[]("value")
-  end
-
-  def expect_limit_message
-    follow_redirect!
-    expect(response.parsed_body.at_css("[role=alert]").text).to eq(
-      "送信の回数が上限に達しました。しばらくしてからお試しください。"
-    )
-  end
-
-  # Takes the token from the link in the latest mail, after checking where the link goes.
-  def confirmation_token
-    url = URI.parse(ActionMailer::Base.deliveries.last.text_part.decoded[%r{https?://\S+}])
-    expect(url.path).to eq(user_confirmation_path)
-    Rack::Utils.parse_query(url.query).fetch("confirmation_token")
   end
 end
