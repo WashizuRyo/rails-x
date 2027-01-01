@@ -266,7 +266,7 @@ RSpec.describe "ポスト", type: :request do
         form = page.at_css("form[action='#{post_path(own_post)}']")
         expect(form.at_css("textarea").text).to eq(body)
         expect(form.at_css("textarea")["aria-invalid"]).to eq("true")
-        expect(form.at_css("#post-body-errors").text).to include("本文を入力してください")
+        expect(form.at_css("#post-body-errors").text).to eq("本文を入力してください。")
       end
 
       it "他人のポストの編集を保存しようとすると404を返す" do

@@ -81,7 +81,7 @@ RSpec.describe "メールアドレスの確認", type: :request do
       expect(response).to redirect_to(new_user_session_path)
       follow_redirect!
       expect(response.parsed_body.at_css("[role=alert]").text).to eq(
-        "You have to confirm your email address before continuing."
+        "メールアドレスの確認が済んでいません。確認メールのリンクを開いてください。"
       )
       get edit_user_registration_path
       expect(response).to redirect_to(new_user_session_path)
@@ -94,7 +94,7 @@ RSpec.describe "メールアドレスの確認", type: :request do
       expect(response).to redirect_to(new_user_session_path)
       follow_redirect!
       expect(response.parsed_body.at_css("[role=status]").text).to eq(
-        "Your email address has been successfully confirmed."
+        "メールアドレスが確認できました。"
       )
       get edit_user_registration_path
       expect(response).to redirect_to(new_user_session_path)
@@ -102,6 +102,13 @@ RSpec.describe "メールアドレスの確認", type: :request do
       post user_session_path, params: { user: { email: "new-user@example.com", password: "password123" } }
       get edit_user_registration_path
       expect(response.parsed_body.at_css("input[name='user[email]']")["value"]).to eq("new-user@example.com")
+    end
+
+    it "確認メールのリンクを開いてアカウントの確認を済ませた人が、同じリンクをもう一度開くと、確認済みなのでログインするよう案内が出る" do
+      user_confirmation_path = ActionMailer::Base.deliveries.sole.text_part.decoded[%r{https?://\S+}]
+      2.times { get user_confirmation_path }
+
+      expect(response.parsed_body.css("[role=alert] li").map(&:text)).to eq([ "メールアドレスは確認済みです。ログインしてください。" ])
     end
 
     context "確認メールのリンクの期限（3日）の直前と直後" do
@@ -122,9 +129,8 @@ RSpec.describe "メールアドレスの確認", type: :request do
           get user_confirmation_path
 
           page = response.parsed_body
-          expect(page.at_css("[role=alert]").text).to include(
-            "Email needs to be confirmed within 3 days, please request a new one"
-          )
+          expect(page.at_css("[role=alert] h2").text.strip).to eq("1件のエラーがあります。")
+          expect(page.css("[role=alert] li").map(&:text)).to eq([ "メールアドレスの確認期限（3日）が切れました。確認メールを再送してください。" ])
           expect(page.at_css("h1").text).to eq("確認メールの再送")
           expect(page.at_css("form[action='/users/confirmation'] input[name='user[email]']")["value"]).to eq("new-user@example.com")
 
@@ -132,6 +138,18 @@ RSpec.describe "メールアドレスの確認", type: :request do
           get edit_user_registration_path
           expect(response).to redirect_to(new_user_session_path)
         end
+      end
+    end
+  end
+
+  describe "GET /users/confirmation" do
+    it "確認メールのリンクが途中で切れていて、確認用の文字列が違うか空のまま開くと、再送画面にリンクが無効だというエラーが出る" do
+      [ "broken", "" ].each do |confirmation_token|
+        get user_confirmation_path(confirmation_token:)
+
+        page = response.parsed_body
+        expect(page.at_css("h1").text).to eq("確認メールの再送")
+        expect(page.css("[role=alert] li").map(&:text)).to eq([ "確認メールのリンクは無効です" ]), confirmation_token.inspect
       end
     end
   end
@@ -172,7 +190,7 @@ RSpec.describe "メールアドレスの確認", type: :request do
         expect(response).to redirect_to(new_user_session_path), email
         follow_redirect!
         expect(response.parsed_body.at_css("[role=status]").text).to eq(
-          "If your email address exists in our database, you will receive an email with instructions for how to confirm your email address in a few minutes."
+          "メールアドレスが登録済みで、確認が済んでいない場合、確認メールが数分以内に送信されます。"
         ), email
       end
     end
@@ -211,7 +229,7 @@ RSpec.describe "メールアドレスの確認", type: :request do
         expect(response).to redirect_to(new_user_session_path)
         follow_redirect!
         expect(response.parsed_body.at_css("[role=status]").text).to eq(
-          "If your email address exists in our database, you will receive an email with instructions for how to confirm your email address in a few minutes."
+          "メールアドレスが登録済みで、確認が済んでいない場合、確認メールが数分以内に送信されます。"
         )
       end
     end
@@ -227,6 +245,10 @@ RSpec.describe "メールアドレスの確認", type: :request do
 
       it "アカウント設定でアドレスを変更しても、新しいアドレスに届いた確認メールのリンクを開くまでは、新しいアドレスではログインできず、元のアドレスでログインできる" do
         expect(ActionMailer::Base.deliveries.sole.to).to eq([ "new@example.com" ])
+        follow_redirect!
+        expect(response.parsed_body.at_css("[role=status]").text).to eq(
+          "アカウント情報を変更しました。新しいメールアドレスは、確認メールのリンクを開くと有効になります。"
+        )
         delete destroy_user_session_path
 
         post user_session_path, params: { user: { email: "new@example.com", password: "password123" } }

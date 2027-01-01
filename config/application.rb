@@ -40,6 +40,10 @@ module RailsX
     # config.time_zone = "Central Time (US & Canada)"
     # config.eager_load_paths << Rails.root.join("extras")
 
+    # Show messages in Japanese. Keep English available for gems that ask for it.
+    config.i18n.available_locales = %i[ja en]
+    config.i18n.default_locale = :ja
+
     config.generators do |generators|
       generators.test_framework :rspec
       generators.system_tests = nil
