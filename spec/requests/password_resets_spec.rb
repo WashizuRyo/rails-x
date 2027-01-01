@@ -263,7 +263,7 @@ RSpec.describe "パスワードの再設定", type: :request do
         }
 
         expect(response.parsed_body.css("[role=alert] li").map(&:text)).to eq(
-          [ "パスワード再設定用リンクの有効期限が切れました。新しくリクエストしてください。" ]
+          [ "パスワード再設定用リンクの有効期限が切れました。ログイン画面の「パスワードを忘れた場合」から、もう一度申し込んでください。" ]
         )
         post user_session_path, params: { user: { email: "user@example.com", password: "password123" } }
         expect(response).to redirect_to(root_path)

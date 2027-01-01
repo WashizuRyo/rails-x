@@ -29,6 +29,7 @@ ja:
               confirmation: "が一致しません"
             reset_password_token:
               blank: "は無効です"
+              expired: "の有効期限が切れました。ログイン画面の「パスワードを忘れた場合」から、もう一度申し込んでください。"
               invalid: "は無効です"
   devise:
     confirmations:
