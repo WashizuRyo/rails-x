@@ -6,7 +6,7 @@ class DatabaseBackup
   Result = Data.define(:key, :size)
 
   # The kind separates manual and daily backups in the bucket.
-  def initialize(bucket:, kind: "manual", s3: default_s3_client, database: ActiveRecord::Base.connection_db_config.configuration_hash)
+  def initialize(bucket:, kind:, s3: default_s3_client, database: ActiveRecord::Base.connection_db_config.configuration_hash)
     @bucket = bucket
     @kind = kind
     @s3 = s3

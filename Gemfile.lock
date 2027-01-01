@@ -84,6 +84,9 @@ GEM
       aws-sdk-sesv2 (~> 1, >= 1.34.0)
     aws-eventstream (1.4.1)
     aws-partitions (1.1330.0)
+    aws-sdk-cloudwatch (1.168.0)
+      aws-sdk-core (~> 3, >= 3.279.0)
+      aws-sigv4 (~> 1.5)
     aws-sdk-core (3.279.0)
       aws-eventstream (~> 1, >= 1.4.1)
       aws-partitions (~> 1, >= 1.992.0)
@@ -424,6 +427,7 @@ PLATFORMS
 
 DEPENDENCIES
   aws-actionmailer-ses (~> 1.2)
+  aws-sdk-cloudwatch (~> 1)
   aws-sdk-s3 (~> 1)
   bootsnap
   brakeman
