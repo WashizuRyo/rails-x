@@ -17,6 +17,9 @@ require "action_cable/engine"
 # you've limited to :test, :development, or :production.
 Bundler.require(*Rails.groups)
 
+# Middleware is set up before Rails can load files in lib on its own.
+require_relative "../lib/middleware/cloud_front_viewer_address"
+
 module RailsX
   class Application < Rails::Application
     # Initialize configuration defaults for originally generated Rails version.
@@ -25,7 +28,9 @@ module RailsX
     # Please, add to the `ignore` list any other `lib` subdirectories that do
     # not contain `.rb` files, or that should not be reloaded or eager loaded.
     # Common ones are `templates`, `generators`, or `middleware`, for example.
-    config.autoload_lib(ignore: %w[assets tasks])
+    config.autoload_lib(ignore: %w[assets middleware tasks])
+
+    config.middleware.insert_after ActionDispatch::RemoteIp, CloudFrontViewerAddress
 
     # Configuration for the application, engines, and railties goes here.
     #
