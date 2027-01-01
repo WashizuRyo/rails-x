@@ -6,6 +6,7 @@ require:
   - ./config/rubocop/no_constant_stub.rb
   - ./config/rubocop/request_path_helper.rb
   - ./config/rubocop/request_spec_get_only.rb
+  - ./config/rubocop/request_spec_no_helper_method.rb
   - ./config/rubocop/request_spec_structure.rb
   - ./config/rubocop/single_example_context.rb
 
@@ -48,6 +49,11 @@ RailsX/RequestPathHelper:
     - 'spec/requests/**/*_spec.rb'
 
 RailsX/RequestSpecGetOnly:
+  Enabled: true
+  Include:
+    - 'spec/requests/**/*_spec.rb'
+
+RailsX/RequestSpecNoHelperMethod:
   Enabled: true
   Include:
     - 'spec/requests/**/*_spec.rb'
