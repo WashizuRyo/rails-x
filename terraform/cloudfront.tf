@@ -6,8 +6,11 @@ data "aws_cloudfront_cache_policy" "optimized" {
   name = "Managed-CachingOptimized"
 }
 
-data "aws_cloudfront_origin_request_policy" "all_viewer" {
-  name = "Managed-AllViewer"
+# Adds CloudFront-Viewer-Address, which is meant for the app to read as the visitor's IP.
+# Without this policy, visitors may be able to forge it, so the app must stop reading it first.
+# After any change, check in production which IP the mail rate limit counts.
+data "aws_cloudfront_origin_request_policy" "all_viewer_and_cloudfront_headers" {
+  name = "Managed-AllViewerAndCloudFrontHeaders-2022-06"
 }
 
 resource "aws_cloudfront_vpc_origin" "rails" {
@@ -52,7 +55,7 @@ resource "aws_cloudfront_distribution" "rails" {
     allowed_methods          = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]
     cached_methods           = ["GET", "HEAD"]
     cache_policy_id          = data.aws_cloudfront_cache_policy.disabled.id
-    origin_request_policy_id = data.aws_cloudfront_origin_request_policy.all_viewer.id
+    origin_request_policy_id = data.aws_cloudfront_origin_request_policy.all_viewer_and_cloudfront_headers.id
   }
 
   # Asset file names contain a digest, so they can be cached for a long time.
