@@ -2,12 +2,12 @@
 
 This project is a clone of x.com built with Ruby on Rails.
 
-## dev command
+## Development commands
 
 ```sh
-bin/rubocop -a
-bin/rails zeitwerk:check
-bundle exec rspec
+bin/rubocop -a            # Check code style and fix what can be fixed safely
+bin/rails zeitwerk:check  # Check that file names match class names so Rails can load them
+bundle exec rspec         # Run the tests
 ```
 
 ## Explaining to the user
