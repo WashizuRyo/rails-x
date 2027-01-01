@@ -154,8 +154,6 @@ EC2 から外部への通信は IPv6 だけです。コンテナからも SES �
 
 メール内のリンクは `https://rails-x.washizu.link` を使います。
 
-SES の送信先の制限を解除するまでは、SES に登録したアドレスにしか送れません。
-
 ### 手元からの操作
 
 AWS CLI、Session Manager plugin、Terraform と、AWS プロファイル `rails-x-terraform`、
