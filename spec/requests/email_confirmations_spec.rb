@@ -95,7 +95,7 @@ RSpec.describe "メールアドレスの確認", type: :request do
       expect(ActionMailer::Base.deliveries.sole.to).to eq([ "other-visitor@example.com" ])
     end
 
-    it "登録のリクエストにメールアドレスがない、または形が正しくないときは、入力エラーにする" do
+    it "登録のリクエストにメールアドレスがない、またはデータの構造が正しくないときは、入力エラーにする" do
       [ {}, { user: "text" }, { user: { email: [ "a@example.com" ] } }, { user: { email: { a: "b" } } } ].each do |params|
         post user_registration_path, params: params
 
@@ -275,7 +275,7 @@ RSpec.describe "メールアドレスの確認", type: :request do
     end
 
     # While a change is waiting for confirmation, entering the old address sends the mail to the new one.
-    it "変更後のアドレスに確認メールを1時間に3回送ったあとは、変更前のアドレスを入力しても再送せず、通常の案内を出す" do
+    it "確認待ちの新しいアドレスに確認メールを1時間に3回送ったあとは、元のアドレスを入力しても再送せず、通常の案内を出す" do
       user = create_confirmed_user(email: "old@example.com")
       sign_in user
       put user_registration_path, params: { user: { email: "new@example.com", current_password: "password123" } }
@@ -313,7 +313,7 @@ RSpec.describe "メールアドレスの確認", type: :request do
       expect(response.parsed_body.at_css("[role=alert]").text).to eq("送信の回数が上限に達しました。しばらくしてからお試しください。")
     end
 
-    it "再送のリクエストにメールアドレスがない、または形が正しくないときも、通常と同じくログイン画面に移る" do
+    it "再送のリクエストにメールアドレスがない、またはデータの構造が正しくないときも、通常と同じくログイン画面に移る" do
       [ {}, { user: "text" }, { user: { email: [ "a@example.com" ] } }, { user: { email: { a: "b" } } } ].each do |params|
         post user_confirmation_path, params: params
 
@@ -363,7 +363,7 @@ RSpec.describe "メールアドレスの確認", type: :request do
       expect(response.parsed_body.at_css("input[name='user[email]']")["value"]).to eq("new@example.com")
     end
 
-    it "今と同じアドレスでアカウントを11回更新しても、送信の回数に数えず、そのあとアドレスを変更できる" do
+    it "今のアドレスの大文字と小文字や前後の空白だけを変えて、アカウントを11回更新しても、送信の回数に数えず、そのあとアドレスを変更できる" do
       sign_in create_confirmed_user(email: "old@example.com")
       11.times { put user_registration_path, params: { user: { email: " Old@Example.com ", current_password: "password123" } } }
 
@@ -447,7 +447,7 @@ RSpec.describe "メールアドレスの確認", type: :request do
       expect(response.parsed_body.at_css("[role=alert]").text).to eq("送信の回数が上限に達しました。しばらくしてからお試しください。")
     end
 
-    it "アカウントの更新のリクエストにメールアドレスがない、または形が正しくないときは、入力エラーにする" do
+    it "アカウントの更新のリクエストにメールアドレスがない、またはデータの構造が正しくないときは、入力エラーにする" do
       sign_in create_confirmed_user(email: "old@example.com")
 
       [ {}, { user: "text" }, { user: { email: [ "a@example.com" ] } }, { user: { email: { a: "b" } } } ].each do |params|
