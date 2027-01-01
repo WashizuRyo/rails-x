@@ -28,6 +28,16 @@ RSpec.describe "メールアドレスの確認", type: :request do
       expect_limit_message
     end
 
+    it "同じCloudFrontのアドレスを通る利用者でも、接続元ごとに分けて数える" do
+      10.times { |n| sign_up("new-user#{n}@example.com", headers: forwarded_for("203.0.113.9")) }
+      ActionMailer::Base.deliveries.clear
+
+      sign_up("same-visitor@example.com", headers: forwarded_for("203.0.113.9"))
+      sign_up("other-visitor@example.com", headers: forwarded_for("203.0.113.10"))
+
+      expect(ActionMailer::Base.deliveries.sole.to).to eq([ "other-visitor@example.com" ])
+    end
+
     it "ほかの3つの操作で、同じ宛先に1回ずつ送ったあとは、同じ宛先には送らず、案内を出す" do
       create_confirmed_user(email: "old@example.com")
       request_password_reset("target@example.com")
@@ -358,9 +368,9 @@ RSpec.describe "メールアドレスの確認", type: :request do
     ActionMailer::Base.deliveries.clear
   end
 
-  def sign_up(email)
+  def sign_up(email, headers: {})
     delete destroy_user_session_path
-    post user_registration_path, params: {
+    post user_registration_path, headers:, params: {
       user: { email:, password: "password123", password_confirmation: "password123" }
     }
   end
