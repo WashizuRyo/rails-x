@@ -22,6 +22,26 @@ RSpec.describe "パスワードの再設定", type: :request do
 
       expect(ActionMailer::Base.deliveries).to be_empty
     end
+
+    it "登録済みのメールアドレスでも、ログイン画面に移って同じ案内を出す" do
+      post user_password_path, params: { user: { email: user.email } }
+
+      expect(response).to redirect_to(new_user_session_path)
+      follow_redirect!
+      expect(response.parsed_body.at_css("[role=status]").text).to eq(
+        "If your email address exists in our database, you will receive a password recovery link at your email address in a few minutes."
+      )
+    end
+
+    it "未登録のメールアドレスでも、ログイン画面に移って同じ案内を出す" do
+      post user_password_path, params: { user: { email: "unknown@example.com" } }
+
+      expect(response).to redirect_to(new_user_session_path)
+      follow_redirect!
+      expect(response.parsed_body.at_css("[role=status]").text).to eq(
+        "If your email address exists in our database, you will receive a password recovery link at your email address in a few minutes."
+      )
+    end
   end
 
   describe "PUT /users/password" do
