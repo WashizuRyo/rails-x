@@ -5,18 +5,16 @@ RSpec.describe "ポストのいいね", type: :request do
   let(:other_user) { User.create!(email: "other@example.com", password: "password123") }
 
   describe "POST /posts/:post_id/like" do
-    context "未ログインの場合" do
-      it "いいねを付けられず、ログイン画面へ移動する" do
-        other_user_post = other_user.posts.create!(body: "いいねするポスト")
+    it "未ログインならいいねを付けられず、ログイン画面へ移動する" do
+      other_user_post = other_user.posts.create!(body: "いいねするポスト")
 
-        post post_like_path(other_user_post)
-        expect(response).to redirect_to("/users/sign_in")
+      post post_like_path(other_user_post)
+      expect(response).to redirect_to("/users/sign_in")
 
-        sign_in user
-        get root_path
-        form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{other_user_post.id}/like']")
-        expect(form.at_css("button").text.strip).to eq("0")
-      end
+      sign_in user
+      get root_path
+      form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{other_user_post.id}/like']")
+      expect(form.at_css("button").text.strip).to eq("0")
     end
 
     context "ログイン済みの場合" do
@@ -134,19 +132,17 @@ RSpec.describe "ポストのいいね", type: :request do
   end
 
   describe "DELETE /posts/:post_id/like" do
-    context "未ログインの場合" do
-      it "いいねを取り消せず、ログイン画面へ移動する" do
-        other_user_post = other_user.posts.create!(body: "いいねするポスト")
-        Like.create!(post: other_user_post, user: user)
+    it "未ログインならいいねを取り消せず、ログイン画面へ移動する" do
+      other_user_post = other_user.posts.create!(body: "いいねするポスト")
+      Like.create!(post: other_user_post, user: user)
 
-        delete post_like_path(other_user_post)
-        expect(response).to redirect_to("/users/sign_in")
+      delete post_like_path(other_user_post)
+      expect(response).to redirect_to("/users/sign_in")
 
-        sign_in user
-        get root_path
-        form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{other_user_post.id}/like']")
-        expect(form.at_css("button").text.strip).to eq("1")
-      end
+      sign_in user
+      get root_path
+      form = Nokogiri::HTML5(response.body).at_css("form[action^='/posts/#{other_user_post.id}/like']")
+      expect(form.at_css("button").text.strip).to eq("1")
     end
 
     context "ログイン済みの場合" do
