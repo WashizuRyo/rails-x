@@ -40,7 +40,9 @@ Implement <issue URL>. Read the issue and its comments first.
 - When the implementation is done and the checks pass, start one subagent with the Agent tool
   (subagent_type: general-purpose, model: sonnet) that runs the code-review skill on the diff against
   origin/main. It only reports: no edits, pushes, or comments. Check each finding yourself and fix the
-  real ones that are in scope.
+  real ones that are in scope. If you changed code for a finding, run one more review of only those
+  changes. Stop after two reviews: fix what the second one finds, rerun the checks, and tell me that
+  those fixes were not reviewed.
 - After the review fixes, run the app locally and try each of the issue's acceptance criteria on it,
   not only with specs. Use your own development database,
   `DATABASE_URL=postgresql:///rails_x_dev_issue_<number>`, and never production. If you change the code
