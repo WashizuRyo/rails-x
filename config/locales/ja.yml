@@ -28,6 +28,7 @@ ja:
             password_confirmation:
               confirmation: "が一致しません"
             reset_password_token:
+              blank: "は無効です"
               invalid: "は無効です"
   devise:
     confirmations:

@@ -15,7 +15,7 @@ RSpec.describe "メールアドレスの確認", type: :request do
       expect(mail.to).to eq([ "new-user@example.com" ])
       expect(mail.from).to eq([ "no-reply@rails-x.washizu.link" ])
       expect(mail.subject).to eq("メールアドレスの確認")
-      expect(mail.html_part.decoded).to include("メールアドレスを確認する")
+      expect(mail.html_part.decoded).to include("メールアドレスを確認する", '<html lang="ja">')
       expect(mail.text_part.decoded).to include("3日")
     end
 
