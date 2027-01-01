@@ -109,6 +109,16 @@ RSpec.describe "パスワードの再設定", type: :request do
       end
     end
 
+    context "メールアドレスを空のまま1時間に3回送信したあと" do
+      before { 3.times { post user_password_path, params: { user: { email: "" } } } }
+
+      it "4回目も、宛先の制限にかけずに通常の案内を出す" do
+        post user_password_path, params: { user: { email: " " } }
+
+        expect(response).to redirect_to(new_user_session_path)
+      end
+    end
+
     context "同じ接続元から1時間に10回、別々の宛先に送ったあと" do
       before do
         10.times { |n| post user_password_path, params: { user: { email: "unknown#{n}@example.com" } } }
