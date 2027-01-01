@@ -178,9 +178,10 @@ RSpec.describe "パスワードの再設定", type: :request do
     end
   end
 
-  # The address list as Rails receives it: CloudFront adds the visitor, then kamal-proxy adds CloudFront.
+  # The address list as Rails receives it. Each proxy adds the address that connected to it:
+  # CloudFront adds the visitor, kamal-proxy adds CloudFront, and Thruster adds kamal-proxy.
   def forwarded_for(visitor_ip)
-    { "X-Forwarded-For" => "#{visitor_ip}, 10.0.1.5" }
+    { "X-Forwarded-For" => "#{visitor_ip}, 10.0.1.5, 172.18.0.2" }
   end
 
   describe "PUT /users/password" do
