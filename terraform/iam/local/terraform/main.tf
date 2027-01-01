@@ -46,9 +46,8 @@ data "aws_iam_policy_document" "ec2_boundary" {
   }
 
   statement {
-    actions = ["ses:SendEmail", "ses:SendRawEmail"]
-    # While the account is in the SES sandbox, SES also authorizes the recipient's identity.
-    resources = ["arn:aws:ses:ap-northeast-1:${var.aws_account_id}:identity/*"]
+    actions   = ["ses:SendEmail", "ses:SendRawEmail"]
+    resources = ["arn:aws:ses:ap-northeast-1:${var.aws_account_id}:identity/rails-x.washizu.link"]
 
     condition {
       test     = "StringEquals"
