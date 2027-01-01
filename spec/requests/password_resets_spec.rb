@@ -135,6 +135,52 @@ RSpec.describe "パスワードの再設定", type: :request do
         )
       end
     end
+
+    context "同じIPv4から1時間に10回送ったあと" do
+      before do
+        10.times do |n|
+          post user_password_path, params: { user: { email: "unknown#{n}@example.com" } },
+            headers: forwarded_for("203.0.113.9")
+        end
+      end
+
+      it "IPv6の形で書かれた同じIPv4からも送らない" do
+        post user_password_path, params: { user: { email: user.email } },
+          headers: forwarded_for("::ffff:203.0.113.9")
+
+        expect(ActionMailer::Base.deliveries).to be_empty
+        expect(response).to redirect_to(new_user_password_path)
+      end
+    end
+
+    context "同じIPv6の/64から1時間に10回送ったあと" do
+      before do
+        10.times do |n|
+          post user_password_path, params: { user: { email: "unknown#{n}@example.com" } },
+            headers: forwarded_for("2001:db8:1:2::#{n + 1}")
+        end
+      end
+
+      it "同じ/64の別のアドレスからは送らない" do
+        post user_password_path, params: { user: { email: user.email } },
+          headers: forwarded_for("2001:db8:1:2:ffff::1")
+
+        expect(ActionMailer::Base.deliveries).to be_empty
+        expect(response).to redirect_to(new_user_password_path)
+      end
+
+      it "別の/64からは送る" do
+        post user_password_path, params: { user: { email: user.email } },
+          headers: forwarded_for("2001:db8:1:3::1")
+
+        expect(ActionMailer::Base.deliveries.sole.to).to eq([ "user@example.com" ])
+      end
+    end
+  end
+
+  # The address list as Rails receives it: CloudFront adds the visitor, then kamal-proxy adds CloudFront.
+  def forwarded_for(visitor_ip)
+    { "X-Forwarded-For" => "#{visitor_ip}, 10.0.1.5" }
   end
 
   describe "PUT /users/password" do
