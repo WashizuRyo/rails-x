@@ -37,8 +37,10 @@ module RailsX
     # These settings can be overridden in specific environments using the files
     # in config/environments, which are processed later.
     #
-    # config.time_zone = "Central Time (US & Canada)"
     # config.eager_load_paths << Rails.root.join("extras")
+
+    # Show dates and times in Japan time. The database still stores them in UTC.
+    config.time_zone = "Asia/Tokyo"
 
     # Show messages in Japanese. Keep English available for gems that ask for it.
     config.i18n.available_locales = %i[ja en]

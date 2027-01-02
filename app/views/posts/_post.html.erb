@@ -7,6 +7,7 @@
   <div class="d-flex align-items-baseline gap-2">
     <%= link_to "ユーザ ##{post.user_id}", user_path(post.user_id),
           class: "fw-bold link-body-emphasis text-decoration-none" %>
+    <%= post_time_tag(post) %>
     <% if post.edited? %>
       <span class="small text-body-secondary">編集済み</span>
     <% end %>
