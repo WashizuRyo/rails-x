@@ -196,6 +196,44 @@ aws ssm start-session --region ap-northeast-1 --target "$KAMAL_EC2_INSTANCE_ID" 
   --parameters portNumber=3000,localPortNumber=3000
 ```
 
+### AI エージェントのログイン
+
+AI エージェントは、専用のアカウントで本番にログインし、投稿などのログイン後の動作を確かめます。
+特別な権限のない、普通の利用者のアカウントです。
+
+パスワードは、AI がコマンドで操作するブラウザ [agent-browser](https://agent-browser.dev/) に、暗号化して保存します。
+ログイン画面には agent-browser が入力するので、パスワードは AI との会話やログに出ません。
+ただし、暗号化の鍵も同じ Mac の `~/.agent-browser/` にあるため、その Mac のファイルを読める人やプログラムは復号できます。
+
+AI がログインする方法は `AGENTS.md` にあります。
+
+#### アカウントの作成と、パスワードの無効化
+
+初回は、agent-browser をインストールします。
+
+```sh
+brew install agent-browser
+agent-browser install   # 操作用の Chrome をダウンロード
+```
+
+「手元からの操作」の接続先を設定し、同じシェルで次のコマンドを実行します。
+
+```sh
+script/reset-agent-password
+```
+
+アカウントのメールアドレスを聞かれるので、`+agent@` を含むアドレスを入力します。入力ミスで他の人のパスワードを変えないように、
+それ以外のアドレスは拒否します。このリポジトリは公開されているため、アドレスはコードや issue に書きません。
+
+コマンドは新しいパスワードを作り、本番のアカウントに設定して、agent-browser に保存します。アカウントがなければ作ります。
+
+**パスワードが漏れたときも、同じコマンドを実行します。** 同じアドレスを入力すると、古いパスワードは使えなくなり、
+そのアカウントでログイン中のブラウザもすべてログアウトされます。途中で失敗したときや、別の Mac で使うときも、もう一度実行します。
+
+2 回目以降は `Changed the password of the agent account.` と表示されます。`Created the agent account.` と表示されたら、新しいアカウントが
+できています。アドレスの入力ミスか、漏れた相手にアドレスを変えられたことが原因です。使わないほうのアカウントは、`bin/kamal console` で
+`User.find(<ID>).destroy!` を実行して削除します。ID は、そのアカウントのページの URL `/users/<ID>` の数字です。
+
 ### 本番の DB
 
 DB は `config/deploy.yml` の `accessories` で管理し、アプリのデプロイでは再起動しません。

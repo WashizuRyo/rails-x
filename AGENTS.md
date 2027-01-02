@@ -10,6 +10,18 @@ bin/rails zeitwerk:check  # Check that file names match class names so Rails can
 bundle exec rspec         # Run the tests
 ```
 
+## Signing in to check the app
+
+Use `agent-browser`. Run `agent-browser skills get core` for its commands.
+
+- Development: sign in at `/users/sign_in` as `1@example.test`. The password is in `db/seeds/development/user.rb`.
+- Production: run `agent-browser auth login rails-x-production`. It fills in the password for you. If the login is missing or no longer works, ask the user to run `script/reset-agent-password`.
+
+`auth login` reports success even when the password is wrong, so check that the page has a ログアウト button.
+
+- Delete everything you created when you finish.
+- Never look at the production password.
+
 ## Explaining to the user
 
 The owner of this repository is not familiar with Ruby, Rails, Terraform, AWS, and similar technologies. Explain things so that someone new to them can understand.
