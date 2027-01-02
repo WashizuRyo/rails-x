@@ -57,9 +57,7 @@ tell me that those fixes were not reviewed.
 
 ### 3. QA
 
-Run the app locally and try each of the issue's acceptance criteria on it, not only with specs. Do not use
-production in this step. If you change the code because of what you find, try the affected criteria again. Tell me
-which criteria you could not try locally, and why.
+Use the qa skill (.agents/skills/qa/SKILL.md) on the app running locally. Do not use production in this step.
 
 ### 4. Open a PR
 
@@ -72,9 +70,8 @@ the checks before you report. Do not rebase or force-push.
 
 ### 5. Check production
 
-Wait until I tell you that the PR is merged. When the deploy of the merge commit has succeeded, try the change in
-production, including the criteria that were left for production. AGENTS.md says how to sign in. Delete everything
-you create. Ask me before you do anything else that changes production, such as a setting or a restart.
+Wait until I tell you that the PR is merged. When the deploy of the merge commit has succeeded, use the qa skill in
+production, including the criteria that were left for production. Where it says to ask, ask me.
 Tell me the result of each check.
 
 ## Databases
@@ -91,7 +88,7 @@ Other workers run at the same time, so use your own databases.
 When you finish, tell me:
 
 - The PR URL and its head commit
-- For each acceptance criterion, the spec or check that proves it and what happened when you tried it locally
+- The QA result for each acceptance criterion, and the spec that covers it
 - Each review finding and what you did about it
 
 If the user asks you directly for a change or makes a decision in your session, tell me right away, with the new
