@@ -39,6 +39,13 @@ Give each ticket its **blocking edges**: the other tickets that must complete be
 
 **Wide refactors are the exception to vertical slicing.** A **wide refactor** is one mechanical change (rename a column, retype a shared symbol) whose **blast radius** fans across the whole codebase, so a single edit breaks thousands of call sites at once and no vertical slice can land green. Don't force it into a tracer bullet; sequence it as **expand–contract**. First expand: add the new form beside the old so nothing breaks. Then migrate the call sites over in batches sized by blast radius (per package, per directory), each batch its own ticket blocked by the expand, keeping CI green batch to batch because the old form still exists. Finally contract: delete the old form once no caller remains, in a ticket blocked by every migrate batch. When even the batches can't stay green alone, keep the sequence but let them share an integration branch that all block a final integrate-and-verify ticket; green is promised only there.
 
+**Write acceptance criteria that the user can judge without reading the code.** The user approves them before the work starts, and QA later gives each one PASS or FAIL.
+
+- Say what someone does and what they then see: 「表示名を空にして登録すると、ユーザー名が表示名になる」, not 「表示名を適切に扱う」.
+- Put one result in each criterion.
+- Include the cases that are easy to miss and related to the change: empty or wrong input, changing it later, deleting it, and who may not do it.
+- Put how to build it, such as an index or a migration step, under "Implementation notes", not in the criteria.
+
 ### 4. Quiz the user
 
 Present the proposed breakdown as a numbered list. For each ticket, show:
@@ -46,14 +53,16 @@ Present the proposed breakdown as a numbered list. For each ticket, show:
 - **Title**: short descriptive name
 - **Blocked by**: which other tickets (if any) must complete first
 - **What it delivers**: the end-to-end behaviour this ticket makes work
+- **Acceptance criteria**: all of them, in the words that will be published. Put 🤖 before each one that the user did not decide or agree to, and say in a few words why you added it. Approving the breakdown or not answering is not agreement. Leave the mark out of the published ticket.
 
 Ask the user:
 
+- Are the criteria right? Look at the ones with 🤖 first. Ask about each one that changes what users see or can do, with your recommendation.
 - Does the granularity feel right? (too coarse / too fine)
 - Are the blocking edges correct: does each ticket only depend on tickets that genuinely gate it?
 - Should any tickets be merged or split further?
 
-Iterate until the user approves the breakdown.
+Iterate until the user approves the breakdown and the criteria. Do not publish before that.
 
 ### 5. Publish the tickets to the configured tracker
 
@@ -79,6 +88,8 @@ Do NOT close or modify any parent issue.
 - [ ] Acceptance criterion 1
 - [ ] Acceptance criterion 2
 
+**Implementation notes (optional):** decisions about how to build it that the criteria do not show.
+
 </local-ticket-template>
 
 <issue-template>
@@ -95,6 +106,10 @@ The end-to-end behaviour this ticket makes work, from the user's perspective, no
 
 - [ ] Criterion 1
 - [ ] Criterion 2
+
+## Implementation notes (optional)
+
+Decisions about how to build it that the criteria do not show, such as migration steps.
 
 ## Blocked by
 
