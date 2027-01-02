@@ -1,6 +1,8 @@
 require "rails_helper"
 
 RSpec.describe "/", type: :request do
+  include ActiveSupport::Testing::TimeHelpers
+
   let(:user) { create_confirmed_user(email: "author@example.com") }
   let(:other_user) { create_confirmed_user(email: "other@example.com") }
   let(:page) { Nokogiri::HTML5(response.body) }
@@ -44,6 +46,46 @@ RSpec.describe "/", type: :request do
         expect(timeline.css("a[href^='/users/']").map(&:text)).to eq([
           "ユーザ ##{other_user.id}", "ユーザ ##{user.id}", "ユーザ ##{other_user.id}", "ユーザ ##{user.id}"
         ])
+      end
+
+      it "shows how long ago a post was written as たった今, minutes, or hours until 24 hours pass, then shows its date" do
+        travel_to Time.utc(2027, 6, 15, 3, 0, 0)
+        {
+          "0秒前" => 0.seconds, "59秒前" => 59.seconds,
+          "1分前" => 1.minute, "59分59秒前" => 1.hour - 1.second,
+          "1時間前" => 1.hour, "23時間59分59秒前" => 24.hours - 1.second,
+          "24時間前" => 24.hours
+        }.each { |body, age| other_user.posts.create!(body: body, created_at: age.ago) }
+
+        get root_path
+
+        times = page.css("article").map { |article| [ article.at_css(".post-body").text, article.at_css("time")&.text ] }
+        expect(times).to eq([
+          [ "0秒前", "たった今" ], [ "59秒前", "たった今" ],
+          [ "1分前", "1分前" ], [ "59分59秒前", "59分前" ],
+          [ "1時間前", "1時間前" ], [ "23時間59分59秒前", "23時間前" ],
+          [ "24時間前", "6月14日" ]
+        ])
+      end
+
+      it "decides a post's date and year in Japan time, and adds the year to posts from before this year" do
+        # 2027-01-02 00:00 in Japan
+        travel_to Time.utc(2027, 1, 1, 15, 0, 0)
+        other_user.posts.create!(body: "日本時間の元日0時", created_at: Time.utc(2026, 12, 31, 15, 0, 0))
+        other_user.posts.create!(body: "日本時間の大晦日の終わり", created_at: Time.utc(2026, 12, 31, 14, 59, 59))
+        other_user.posts.create!(body: "日本時間の1月2日0時", created_at: Time.utc(2026, 1, 1, 15, 0, 0))
+        other_user.posts.create!(body: "日本時間の1月1日の終わり", created_at: Time.utc(2026, 1, 1, 14, 59, 59))
+
+        get root_path
+
+        times = page.css("article").map { |article| [ article.at_css(".post-body").text, article.at_css("time").text ] }
+        expect(times).to eq([
+          [ "日本時間の元日0時", "1月1日" ],
+          [ "日本時間の大晦日の終わり", "2026年12月31日" ],
+          [ "日本時間の1月2日0時", "2026年1月2日" ],
+          [ "日本時間の1月1日の終わり", "2026年1月1日" ]
+        ])
+        expect(page.at_css("article time")["datetime"]).to eq("2027-01-01T00:00:00+09:00")
       end
 
       it "自分のポストにだけ編集リンクを表示する" do
