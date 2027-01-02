@@ -18,7 +18,7 @@ Avoid terminology introduced or agreed on in AI agent sessions unless it is alre
 If the PR changes anything a user can see, including messages and emails, put screenshots or a screen recording at the end of the Changes section, so that the reviewer can see the result. Do not add a section for them.
 
 - Use a screenshot for a state, and a short recording for steps or movement. If the PR changes an existing screen, show it before and after.
-- Show only what this PR changes, not every page. Above each one, write the page's path and who did what, such as `/users/password/edit`: 期限切れのリンクから、パスワードを変えようとした. Leave tokens out of the path. Put long sets in `<details>`.
+- Show only typical cases of what this PR changes, not every case or page. One for each changed screen is usually enough. Above each one, write the page's path and who did what, such as `/users/password/edit`: 期限切れのリンクから、パスワードを変えようとした. Leave tokens out of the path.
 - Run the app locally with seed data. The repository is public, so never show production, real email or IP addresses, tokens, or local paths. Look at every file before you upload it.
 - Do not commit the files. Refer to them in the body, and attach them; `gh` uploads each one and replaces its path:
 
