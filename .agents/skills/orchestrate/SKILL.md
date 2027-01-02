@@ -33,34 +33,62 @@ Call `delegate_to_worktree` once per issue:
 ```text
 Implement <issue URL>. Read the issue and its comments first.
 
+## Notes from the coordinator
+
 <What you learned that the issue does not say: existing code to reuse, decisions, what is out of scope>
 
-- Follow AGENTS.md. Use the tdd skill (.agents/skills/tdd/SKILL.md) when you change behavior.
-  Where it says to ask the user, ask me.
-- Other workers run specs at the same time, so use your own test database. Create it with
-  `DATABASE_URL=postgresql:///rails_x_test_issue_<number> RAILS_ENV=test bin/rails db:prepare`
-  and set the same DATABASE_URL when you run rspec. Use that database only for specs.
-- When the implementation is done and the checks pass, start one subagent with the Agent tool
-  (subagent_type: general-purpose, model: sonnet) that runs the code-review skill on the diff against
-  origin/main. It only reports: no edits, pushes, or comments. Check each finding yourself and fix the
-  real ones that are in scope. If you changed code for a finding, run one more review of only those
-  changes. Stop after two reviews: fix what the second one finds, rerun the checks, and tell me that
-  those fixes were not reviewed.
-- After the review fixes, run the app locally and try each of the issue's acceptance criteria on it,
-  not only with specs. Use your own development database,
-  `DATABASE_URL=postgresql:///rails_x_dev_issue_<number>`, and never production. If you change the code
-  because of what you find, try the affected criteria again. Tell me which criteria you could not try
-  locally, and why.
-- When every acceptance criterion that can be checked before the merge is met, open a PR with the pr
-  skill. Do not merge it. If some can only be checked in production, list them in the PR as remaining,
-  and write `Refs #<number>` instead of `Closes #<number>` so that the issue stays open.
-- main only accepts PR branches that are up to date. If it has moved, merge origin/main into your branch
-  and rerun the checks before you report. Do not rebase or force-push.
-- Report the PR URL; for each acceptance criterion, the spec or check that proves it and what happened
-  when you tried it locally; and each review finding with what you did about it.
-- If the user asks you directly for a change or makes a decision in your session, tell me right away,
-  with the new head commit.
-- If you are blocked or the issue is ambiguous, ask me instead of guessing.
+## Development flow
+
+Do these steps in order.
+
+### 1. Implement with TDD
+
+Use the tdd skill (.agents/skills/tdd/SKILL.md) when you change behavior. Where it says to ask the user, ask me.
+Go on when the implementation is done and the checks in AGENTS.md pass.
+
+### 2. Review with Sonnet
+
+Start one subagent with the Agent tool (subagent_type: general-purpose, model: sonnet) that runs the
+code-review skill on the diff against origin/main. It only reports: no edits, pushes, or comments.
+
+Check each finding yourself and fix the real ones that are in scope. If you changed code for a finding, run one
+more review of only those changes. Stop after two reviews: fix what the second one finds, rerun the checks, and
+tell me that those fixes were not reviewed.
+
+### 3. QA
+
+Run the app locally and try each of the issue's acceptance criteria on it, not only with specs. Never use
+production. If you change the code because of what you find, try the affected criteria again. Tell me which
+criteria you could not try locally, and why.
+
+### 4. Open a PR
+
+When every acceptance criterion that can be checked before the merge is met, open a PR with the pr skill. Do not
+merge it. If some can only be checked in production, list them in the PR as remaining, and write
+`Refs #<number>` instead of `Closes #<number>` so that the issue stays open.
+
+main only accepts PR branches that are up to date. If it has moved, merge origin/main into your branch and rerun
+the checks before you report. Do not rebase or force-push.
+
+## Databases
+
+Other workers run at the same time, so use your own databases.
+
+- Specs: create it with
+  `DATABASE_URL=postgresql:///rails_x_test_issue_<number> RAILS_ENV=test bin/rails db:prepare`,
+  and set the same DATABASE_URL when you run rspec. Use it only for specs.
+- QA: `DATABASE_URL=postgresql:///rails_x_dev_issue_<number>`
+
+## Report
+
+When you finish, tell me:
+
+- The PR URL and its head commit
+- For each acceptance criterion, the spec or check that proves it and what happened when you tried it locally
+- Each review finding and what you did about it
+
+If the user asks you directly for a change or makes a decision in your session, tell me right away, with the new
+head commit. If you are blocked or the issue is ambiguous, ask me instead of guessing.
 ```
 
 Tell the user which workers you started, then end your turn. Reports arrive as `[internal:message]` notifications, so do not poll. A worker that waits for a permission prompt cannot report it; if the user asks about progress, use `get_session_status`.
