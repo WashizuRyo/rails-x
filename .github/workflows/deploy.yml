@@ -59,7 +59,7 @@ jobs:
 
       - name: Set up Ruby
         if: steps.main.outputs.current == 'true'
-        uses: ruby/setup-ruby@v1.349.0
+        uses: ruby/setup-ruby@v1.353.0
         with:
           bundler-cache: true
 
