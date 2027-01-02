@@ -19,9 +19,18 @@ See [tests.md](tests.md) for examples and [mocking.md](mocking.md) for mocking g
 
 A **seam** is the public boundary you test at: the interface where you observe behavior without reaching inside. Tests live at seams, never against internals.
 
-**Test only at pre-agreed seams.** Before writing any test, write down the seams under test and confirm them with the user. No test is written at an unconfirmed seam. You can't test everything, so agreeing the seams up front is how testing effort lands on the critical paths and complex logic instead of every edge case.
+**Choose the seams yourself.** Do not ask the user to confirm them. Before writing any test, write down the seams under test. You can't test everything, so put the effort into the critical paths and complex logic instead of every edge case.
 
-Ask: "What's the public interface, and which seams should we test?" Give each proposed seam a one-line note on what it catches and what it misses.
+Use the first kind of spec that can observe the behavior:
+
+1. **Model spec** (`spec/models`): rules and data, such as validations, calculations, ordering, and which records a list contains. Cover the different cases of a rule here. This includes plain Ruby classes in `app/models`.
+2. **Request spec** (`spec/requests`): what only a request can show, such as what a page displays, who may open it, redirects, and error responses. Check that the page uses the rule, and do not repeat the cases that a model spec covers.
+
+Test code in `lib/` with specs in `spec/lib`.
+
+Ask the user before adding a kind of spec that the project does not have, such as system or helper specs, because it can need new tools and make the test run slower. Do not move logic into a model only to test it there.
+
+When you finish, report which specs you added and what each one covers. If you open a PR, put this in its Verification section.
 
 When the shape of that interface is itself in question (how deep the module is, where the seam belongs, what the interface should expose), call the Skill tool with "codebase-design" for the vocabulary. It is the shared source of the module, interface, depth, seam, adapter, leverage and locality terms, and it is a reference to consult, not a session to run.
 

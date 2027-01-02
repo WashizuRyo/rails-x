@@ -18,8 +18,6 @@ Start every issue that meets these conditions without asking for permission, up 
 
 Read the related code until you can explain how it works now and what should change. Ask the user if the acceptance criteria are missing or unclear.
 
-The tdd skill needs the user to confirm where the tests go (the seams), but workers ask you, not the user. Propose the seams and get them confirmed before you start the worker. Ask about issues that are still blocked at the same time, so that they can start without waiting.
-
 ## 2. Start a worker
 
 Call `delegate_to_worktree` once per issue:
@@ -35,8 +33,8 @@ Implement <issue URL>. Read the issue and its comments first.
 
 <What you learned that the issue does not say: existing code to reuse, decisions, what is out of scope>
 
-- Follow AGENTS.md. Use the tdd skill when you change behavior. The user confirmed these test seams:
-  <seams>. Ask me before testing anywhere else.
+- Follow AGENTS.md. Use the tdd skill when you change behavior, and choose where the tests go with it.
+  Ask me before adding a kind of spec that the project does not have.
 - Other workers run specs at the same time, so use your own test database. Create it with
   `DATABASE_URL=postgresql:///rails_x_test_issue_<number> RAILS_ENV=test bin/rails db:prepare`
   and set the same DATABASE_URL when you run rspec. Use that database only for specs.
