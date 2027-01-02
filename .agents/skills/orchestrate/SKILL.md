@@ -18,6 +18,8 @@ Start every issue that meets these conditions without asking for permission, up 
 
 Read the related code until you can explain how it works now and what should change. Ask the user if the acceptance criteria are missing or unclear.
 
+Workers choose where the tests go by following the [tdd skill](../tdd/SKILL.md). Do not ask the user to confirm it.
+
 ## 2. Start a worker
 
 Call `delegate_to_worktree` once per issue:
@@ -33,8 +35,8 @@ Implement <issue URL>. Read the issue and its comments first.
 
 <What you learned that the issue does not say: existing code to reuse, decisions, what is out of scope>
 
-- Follow AGENTS.md. Use the tdd skill when you change behavior, and choose where the tests go with it.
-  Ask me before adding a kind of spec that the project does not have.
+- Follow AGENTS.md. Use the tdd skill (.agents/skills/tdd/SKILL.md) when you change behavior.
+  Where it says to ask the user, ask me.
 - Other workers run specs at the same time, so use your own test database. Create it with
   `DATABASE_URL=postgresql:///rails_x_test_issue_<number> RAILS_ENV=test bin/rails db:prepare`
   and set the same DATABASE_URL when you run rspec. Use that database only for specs.
