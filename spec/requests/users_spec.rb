@@ -1,6 +1,8 @@
 require "rails_helper"
 
 RSpec.describe "ユーザ", type: :request do
+  include ActiveSupport::Testing::TimeHelpers
+
   let(:user) { create_confirmed_user(email: "author@example.com") }
   let(:other_user) { create_confirmed_user(email: "other@example.com") }
 
@@ -55,6 +57,35 @@ RSpec.describe "ユーザ", type: :request do
           [ "リポストされたポスト", "ユーザ ##{other_user.id} がリポスト" ],
           [ "本人のポスト", nil ]
         ])
+      end
+
+      it "adds the year to last year's posts on a profile as soon as the new year starts in Japan" do
+        other_user.posts.create!(body: "大晦日の前日のポスト", created_at: Time.utc(2026, 12, 30, 14, 0, 0))
+
+        # 2026-12-31 23:59:59 in Japan
+        travel_to Time.utc(2026, 12, 31, 14, 59, 59)
+        get user_path(other_user)
+        expect(Nokogiri::HTML5(response.body).at_css("article time").text).to eq("12月30日")
+
+        # 2027-01-01 00:00 in Japan
+        travel_to Time.utc(2026, 12, 31, 15, 0, 0)
+        get user_path(other_user)
+        expect(Nokogiri::HTML5(response.body).at_css("article time").text).to eq("2026年12月30日")
+      end
+
+      it "shows when the original post was written on edited posts and reposts, not when it was edited or reposted" do
+        travel_to Time.utc(2027, 6, 15, 3, 0, 0)
+        reposted_post = user.posts.create!(body: "リポストされたポスト", created_at: 5.hours.ago)
+        Repost.create!(post: reposted_post, user: other_user, created_at: 1.minute.ago)
+        other_user.posts.create!(body: "編集前の本文", created_at: 3.hours.ago).update!(body: "編集後の本文")
+
+        get user_path(other_user)
+
+        articles = Nokogiri::HTML5(response.body).css("article")
+        rows = articles.map do |article|
+          [ article.at_css(".post-body").text, article.at_css("time").text, article.text.include?("編集済み") ]
+        end
+        expect(rows).to eq([ [ "リポストされたポスト", "5時間前", false ], [ "編集後の本文", "3時間前", true ] ])
       end
 
       it "投稿が0件でも、リポストがあれば表示する" do
