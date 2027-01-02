@@ -28,9 +28,7 @@ Use the first kind of spec that can observe the behavior:
 
 Test code in `lib/` with specs in `spec/lib`.
 
-Ask the user before adding a kind of spec that the project does not have, such as system or helper specs, because it can need new tools and make the test run slower. Do not move logic into a model only to test it there.
-
-When you finish, report which specs you added and what each one covers. If you open a PR, put this in its Verification section.
+Ask the user before adding a kind of spec that the project does not have, such as system or helper specs, because it can need new tools and make the test run slower.
 
 When the shape of that interface is itself in question (how deep the module is, where the seam belongs, what the interface should expose), call the Skill tool with "codebase-design" for the vocabulary. It is the shared source of the module, interface, depth, seam, adapter, leverage and locality terms, and it is a reference to consult, not a session to run.
 
