@@ -20,6 +20,23 @@ RSpec.describe "/", type: :request do
       expect(page.at_css("a[href='#{new_user_registration_path}']").text).to eq("サインアップ")
     end
 
+    it "ファビコンとホーム画面用のアイコンを /assets/ の画像として配信する" do
+      get root_path
+
+      icon_links = page.css("link[rel='icon'], link[rel='apple-touch-icon']")
+      icons = icon_links.map { |link| [ link["rel"], link["href"] ] }
+      expect(icons.map(&:first)).to contain_exactly("icon", "icon", "apple-touch-icon")
+
+      icons.each do |_, url|
+        expect(url).to start_with("/assets/")
+
+        get url # rubocop:disable RailsX/RequestPathHelper -- Rails has no path helper for asset URLs.
+
+        expect(response).to have_http_status(:ok)
+        expect(response.media_type).to start_with("image/")
+      end
+    end
+
     context "ログイン済みの場合" do
       before { sign_in user }
 
