@@ -48,7 +48,7 @@ RSpec.describe "/", type: :request do
         ])
       end
 
-      it "shows how long ago a post was written as たった今, minutes, or hours until 24 hours pass, then shows its date" do
+      it "shows a signed-in user on the home page how long ago each post was written, and its date once 24 hours have passed" do
         travel_to Time.utc(2027, 6, 15, 3, 0, 0)
         {
           "0秒前" => 0.seconds, "59秒前" => 59.seconds,
@@ -68,7 +68,7 @@ RSpec.describe "/", type: :request do
         ])
       end
 
-      it "decides a post's date and year in Japan time, and adds the year to posts from before this year" do
+      it "shows a signed-in user on the home page the date of each old post in Japan time, with the year if it is from before this year" do
         # 2027-01-02 00:00 in Japan
         travel_to Time.utc(2027, 1, 1, 15, 0, 0)
         other_user.posts.create!(body: "日本時間の元日0時", created_at: Time.utc(2026, 12, 31, 15, 0, 0))
@@ -85,6 +85,13 @@ RSpec.describe "/", type: :request do
           [ "日本時間の1月2日0時", "2026年1月2日" ],
           [ "日本時間の1月1日の終わり", "2026年1月1日" ]
         ])
+      end
+
+      it "gives the exact time of each post on the home page in a form that programs can read" do
+        other_user.posts.create!(body: "元日のポスト", created_at: Time.utc(2026, 12, 31, 15, 0, 0))
+
+        get root_path
+
         expect(page.at_css("article time")["datetime"]).to eq("2027-01-01T00:00:00+09:00")
       end
 
