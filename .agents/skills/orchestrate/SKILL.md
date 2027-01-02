@@ -57,9 +57,9 @@ tell me that those fixes were not reviewed.
 
 ### 3. QA
 
-Run the app locally and try each of the issue's acceptance criteria on it, not only with specs. Never use
-production. If you change the code because of what you find, try the affected criteria again. Tell me which
-criteria you could not try locally, and why.
+Run the app locally and try each of the issue's acceptance criteria on it, not only with specs. Do not use
+production in this step. If you change the code because of what you find, try the affected criteria again. Tell me
+which criteria you could not try locally, and why.
 
 ### 4. Open a PR
 
@@ -69,6 +69,13 @@ merge it. If some can only be checked in production, list them in the PR as rema
 
 main only accepts PR branches that are up to date. If it has moved, merge origin/main into your branch and rerun
 the checks before you report. Do not rebase or force-push.
+
+### 5. Check production
+
+Wait until I tell you that the PR is merged. When the deploy of the merge commit has succeeded, try the change in
+production, including the criteria that were left for production. AGENTS.md says how to sign in. Delete everything
+you create. Ask me before you do anything else that changes production, such as a setting or a restart.
+Tell me the result of each check.
 
 ## Databases
 
@@ -99,4 +106,4 @@ When a report arrives, read the message file, then check the PR yourself with `g
 
 Send problems back to the same worker with `send_session_message`. When nothing is left, give the user the PR URL and a short summary.
 
-Leave merging to the user. If production checks remain, ask the user before you run them after the deploy, and close the issue when they pass. Remove a worktree only when the user asks, and never with `force`.
+Leave merging to the user. After the merge, tell the same worker to check production; do not check it yourself. Ask the user before you allow a check that changes more than the agent account's own data. Close the issue when the checks pass, or reopen it if one fails. Remove a worktree only when the user asks, and never with `force`.
